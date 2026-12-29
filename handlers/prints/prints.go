@@ -1,0 +1,240 @@
+package prints
+
+import (
+	"cmp"
+	"context"
+	"log/slog"
+	"net/url"
+	"path/filepath"
+	"slices"
+	"strings"
+
+	"go.laravel.com/auth"
+	"go.laravel.com/inertia"
+	"go.laravel.com/lang"
+	"go.laravel.com/model"
+	"go.laravel.com/storage"
+	"go.laravel.com/validation"
+	"go.laravel.com/validation/rule"
+	"go.laravel.com/web"
+
+	"app/actions"
+	"app/models"
+	"app/pricing"
+	"app/printables"
+	"app/printers"
+	"app/services"
+	"app/spoolman"
+)
+
+// closedPrints is how many prints the board still shows in each of its closed columns.
+const closedPrints = 40
+
+type NewPrint struct {
+	Title     string      `json:"title"`
+	SourceURL *string     `json:"source_url"`
+	File      *web.Upload `json:"file"`
+}
+
+func (f *NewPrint) Rules() validation.Rules {
+	return validation.For(f,
+		rule.Field(&f.Title, rule.Max(255)),
+		rule.Field(&f.SourceURL, rule.URLSchemes("https"), rule.Max(2000)),
+	)
+}
+
+type filamentOption struct {
+	spoolman.Filament
+	// Queued is what every print that isn't finished yet needs together.
+	Queued   float64           `json:"queued"`
+	Estimate *pricing.Estimate `json:"estimate"`
+}
+
+func Index(r *web.Request) *web.Response {
+	user := models.CurrentUser(r)
+	if models.IsAdmin(r, user) {
+		return board(r, user)
+	}
+
+	prints, err := model.Query[models.Print]().WhereEq("user_id", user.ID).OrderByDesc("id").Limit(200).Get(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return inertia.Render("Prints/Index", inertia.Props{"prints": prints})
+}
+
+func board(r *web.Request, user *models.User) *web.Response {
+	active, err := model.Query[models.Print]().With("user").
+		WhereIn("status", []models.PrintStatus{
+			models.PrintSubmitted, models.PrintAccepted, models.PrintPrinting, models.PrintDone,
+		}).
+		OrderBy("submitted_at").OrderBy("id").Get(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	prints := active
+	for _, status := range []models.PrintStatus{models.PrintCollected, models.PrintDeclined} {
+		closed, err := model.Query[models.Print]().With("user").WhereEq("status", status).
+			OrderByDesc("updated_at").OrderByDesc("id").Limit(closedPrints).Get(r)
+		if err != nil {
+			return web.Fail(err)
+		}
+		prints = append(prints, closed...)
+	}
+	drafts, err := model.Query[models.Print]().
+		WhereEq("user_id", user.ID).WhereEq("status", models.PrintDraft).OrderByDesc("id").Get(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return inertia.Render("Prints/Board", inertia.Props{"prints": prints, "drafts": drafts, "printers": printers.All, "stock": inertia.Defer(stock)})
+}
+
+func Create(*web.Request) *web.Response {
+	return inertia.Render("Prints/Create", nil)
+}
+
+func Store(r *web.Request) *web.Response {
+	form, err := r.Validate[NewPrint]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	if form.File == nil && form.SourceURL == nil {
+		return web.Invalid("file", lang.Get(r, "Upload a 3MF or STL file, or paste a link."))
+	}
+
+	print := models.Print{
+		UserID:    models.CurrentUser(r).ID,
+		Title:     form.title(r),
+		Status:    models.PrintDraft,
+		SourceURL: form.SourceURL,
+		Quantity:  1,
+	}
+
+	if form.File != nil {
+		if err := actions.AttachModel(r, &print, form.File); err != nil {
+			return web.Fail(err)
+		}
+	}
+	if form.SourceURL != nil {
+		addSourceDetails(r, &print, &form)
+	}
+
+	if err := model.Create(r, &print); err != nil {
+		return web.Fail(err)
+	}
+
+	return web.RedirectRoute("prints.show", &print)
+}
+
+func Show(r *web.Request) *web.Response {
+	print, err := model.FromRoute[models.Print](r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if err := auth.Authorize(r, models.ViewPrint(&print)); err != nil {
+		return web.Fail(err)
+	}
+	if err := model.Load(r, &print, "user"); err != nil {
+		return web.Fail(err)
+	}
+
+	props := inertia.Props{
+		"print":      print,
+		"filaments":  nil,
+		"twintPhone": services.From(r).TwintPhone,
+		"printers":   printers.All,
+	}
+	if print.AwaitsPayment() {
+		props["bankAccount"] = services.From(r).BankAccount
+	}
+	if slices.Contains(models.QueuedStatuses, print.Status) {
+		props["stock"] = inertia.Defer(stock)
+	}
+	if print.Status == models.PrintDraft {
+		filaments, err := services.From(r).Spoolman.Filaments(r)
+		if err != nil {
+			slog.ErrorContext(r, "couldn't read filaments from Spoolman", "error", err)
+		} else {
+			queued, err := queuedGrams(r)
+			if err != nil {
+				return web.Fail(err)
+			}
+			props["filaments"] = options(r, &print, filaments, queued)
+		}
+	}
+
+	return inertia.Render("Prints/Show", props)
+}
+
+func Destroy(r *web.Request) *web.Response {
+	print, err := model.FromRoute[models.Print](r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if err := auth.Authorize(r, models.EditPrint(&print)); err != nil {
+		return web.Fail(err)
+	}
+	if err := model.Delete(r, &print); err != nil {
+		return web.Fail(err)
+	}
+
+	for _, path := range []*string{print.FilePath, print.MeshPath} {
+		if path == nil {
+			continue
+		}
+		if err := storage.Delete(r, *path); err != nil {
+			return web.Fail(err)
+		}
+	}
+
+	return web.RedirectRoute("home")
+}
+
+func (f *NewPrint) title(ctx context.Context) string {
+	if f.Title != "" {
+		return f.Title
+	}
+	if f.File != nil {
+		name := []rune(strings.TrimSuffix(filepath.Base(f.File.Name), filepath.Ext(f.File.Name)))
+
+		return cmp.Or(string(name[:min(len(name), 200)]), lang.Get(ctx, "Untitled"))
+	}
+	if link, err := url.Parse(*f.SourceURL); err == nil {
+		return lang.Get(ctx, "Model from :site", "site", link.Hostname())
+	}
+
+	return lang.Get(ctx, "Untitled")
+}
+
+// addSourceDetails fills in the photo and name from Printables. The link works without them.
+func addSourceDetails(ctx context.Context, print *models.Print, form *NewPrint) {
+	id, ok := printables.ModelID(*form.SourceURL)
+	if !ok {
+		return
+	}
+	found, err := printables.Find(ctx, id)
+	if err != nil {
+		slog.WarnContext(ctx, "couldn't look up a Printables model", "id", id, "error", err)
+
+		return
+	}
+
+	if found.ImageURL != "" {
+		print.ImageURL = &found.ImageURL
+	}
+	if form.Title == "" && form.File == nil && found.Name != "" {
+		name := []rune(found.Name)
+		print.Title = string(name[:min(len(name), 200)])
+	}
+}
+
+func options(r *web.Request, print *models.Print, filaments []spoolman.Filament, queued map[int64]float64) []filamentOption {
+	options := make([]filamentOption, len(filaments))
+	for i, filament := range filaments {
+		options[i] = filamentOption{Filament: filament, Queued: queued[filament.ID], Estimate: print.Estimate(r, filament)}
+	}
+
+	return options
+}

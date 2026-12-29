@@ -1,0 +1,19 @@
+package migrations
+
+import "go.laravel.com/db"
+
+var All = []db.Migration{
+	{Name: "0001_01_01_000000_create_users_table", Run: createUsersTable},
+	{Name: "0001_01_01_000001_create_sessions_table", Run: createSessionsTable},
+	{Name: "0001_01_01_000002_create_cache_table", Run: createCacheTable},
+	{Name: "0001_01_01_000003_create_jobs_table", Run: createJobsTable},
+	{Name: "2026_12_29_120000_add_social_login_to_users_table", Run: addSocialLoginToUsersTable},
+	{Name: "2026_12_29_120100_create_prints_table", Run: createPrintsTable},
+	{Name: "2026_12_29_130000_add_decline_reason_to_prints_table", Run: addDeclineReasonToPrintsTable},
+	{Name: "2026_12_29_140000_add_access_to_users_table", Run: addAccessToUsersTable},
+	{Name: "2026_12_29_140100_create_invites_table", Run: createInvitesTable},
+	{Name: "2026_12_29_140200_add_filaments_and_printer_to_prints_table", Run: addFilamentsAndPrinterToPrintsTable},
+	{Name: "2026_12_29_150000_add_image_url_to_prints_table", Run: addImageURLToPrintsTable},
+	{Name: "2026_12_29_160000_add_is_admin_to_users_table", Run: addIsAdminToUsersTable},
+	{Name: "2026_12_29_170000_add_locale_to_users_table", Run: addLocaleToUsersTable},
+}

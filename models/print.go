@@ -1,0 +1,184 @@
+package models
+
+import (
+	"context"
+	"time"
+
+	"go.laravel.com/auth"
+	"go.laravel.com/db"
+	"go.laravel.com/model"
+
+	"app/pricing"
+	"app/services"
+	"app/spoolman"
+)
+
+type PrintStatus string
+
+const (
+	PrintDraft     PrintStatus = "draft"
+	PrintSubmitted PrintStatus = "submitted"
+	PrintAccepted  PrintStatus = "accepted"
+	PrintPrinting  PrintStatus = "printing"
+	PrintDone      PrintStatus = "done"
+	PrintCollected PrintStatus = "collected"
+	PrintDeclined  PrintStatus = "declined"
+)
+
+// ReviewStatuses are the statuses an admin may give a submitted print.
+var ReviewStatuses = []PrintStatus{PrintSubmitted, PrintAccepted, PrintPrinting, PrintDone, PrintCollected, PrintDeclined}
+
+// QueuedStatuses are the statuses of prints that still need their filament.
+var QueuedStatuses = []PrintStatus{PrintSubmitted, PrintAccepted, PrintPrinting}
+
+func (s PrintStatus) NeedsPrice() bool {
+	return s != PrintDraft && s != PrintSubmitted && s != PrintDeclined
+}
+
+type Print struct {
+	model.Model
+
+	ID             int64                     `json:"id"`
+	UserID         int64                     `json:"-"`
+	Title          string                    `json:"title"`
+	Status         PrintStatus               `json:"status"`
+	SourceURL      *string                   `json:"source_url"`
+	ImageURL       *string                   `json:"image_url"`
+	FilePath       *string                   `json:"-"`
+	MeshPath       *string                   `json:"-"`
+	Geometry       *db.JSON[PrintGeometry]   `json:"geometry"`
+	Quantity       int                       `json:"quantity"`
+	Notes          *string                   `json:"notes"`
+	Filaments      *db.JSON[[]PrintFilament] `json:"filaments"`
+	Printer        *string                   `json:"printer"`
+	EstimateRappen *int64                    `json:"estimate_rappen"`
+	PriceRappen    *int64                    `json:"price_rappen"`
+	DeclineReason  *string                   `json:"decline_reason"`
+	SubmittedAt    *time.Time                `json:"submitted_at"`
+	PaidAt         *time.Time                `json:"paid_at"`
+	CreatedAt      time.Time                 `json:"created_at"`
+	UpdatedAt      time.Time                 `json:"updated_at"`
+
+	User *User `json:"user,omitzero" model:"belongs_to"`
+}
+
+// PrintGeometry describes one copy, in millimetres.
+type PrintGeometry struct {
+	Volume        float64    `json:"volume"`
+	Area          float64    `json:"area"`
+	Size          [3]float64 `json:"size"`
+	SlicedGrams   float64    `json:"sliced_grams"`
+	SlicedSeconds float64    `json:"sliced_seconds"`
+	// Largest is the biggest single object, and Size is everything together.
+	Largest [3]float64  `json:"largest"`
+	Slots   []PrintSlot `json:"slots"`
+}
+
+// PrintSlot is one colour of the model. The mesh file holds the slots' triangles in this order.
+type PrintSlot struct {
+	Color     string  `json:"color"`
+	Triangles int     `json:"triangles"`
+	Share     float64 `json:"share"`
+}
+
+// PrintFilament is a copy of the filament as it was in Spoolman when the print was submitted.
+type PrintFilament struct {
+	ID       int64    `json:"id"`
+	Name     string   `json:"name"`
+	Vendor   string   `json:"vendor"`
+	Material string   `json:"material"`
+	Colors   []string `json:"colors"`
+	Grams    float64  `json:"grams"`
+}
+
+// MoveTo changes the status, keeping a decline reason only while the print is declined.
+func (p *Print) MoveTo(status PrintStatus, reason *string) {
+	p.Status = status
+	p.DeclineReason = nil
+	if status == PrintDeclined {
+		p.DeclineReason = reason
+	}
+}
+
+// AwaitsPayment reports whether the customer has a final price that isn't paid yet.
+func (p *Print) AwaitsPayment() bool {
+	return p.Status.NeedsPrice() && p.PriceRappen != nil && *p.PriceRappen > 0 && p.PaidAt == nil
+}
+
+func ViewPrint(print *Print) auth.Ability[User] {
+	return func(ctx context.Context, user *User) error {
+		if user.ID == print.UserID || (print.Status != PrintDraft && IsAdmin(ctx, user)) {
+			return nil
+		}
+
+		return auth.DenyAsNotFound()
+	}
+}
+
+func EditPrint(print *Print) auth.Ability[User] {
+	return func(_ context.Context, user *User) error {
+		if user.ID != print.UserID {
+			return auth.DenyAsNotFound()
+		}
+
+		return auth.Allow(print.Status == PrintDraft)
+	}
+}
+
+func ReviewPrint(print *Print) auth.Ability[User] {
+	return func(ctx context.Context, user *User) error {
+		if print.Status == PrintDraft || !IsAdmin(ctx, user) {
+			return auth.DenyAsNotFound()
+		}
+
+		return nil
+	}
+}
+
+func ReorderPrint(print *Print) auth.Ability[User] {
+	return func(_ context.Context, user *User) error {
+		if user.ID != print.UserID {
+			return auth.DenyAsNotFound()
+		}
+
+		return auth.Allow(print.Status != PrintDraft)
+	}
+}
+
+// Slots returns the colours that each need a filament. There is always at least one.
+func (p *Print) Slots() []PrintSlot {
+	if p.Geometry == nil || len(p.Geometry.V.Slots) == 0 {
+		return []PrintSlot{{Share: 1}}
+	}
+
+	return p.Geometry.V.Slots
+}
+
+// LargestSize is the size a printer has to fit, or nil when there is no file to measure.
+func (p *Print) LargestSize() *[3]float64 {
+	if p.Geometry == nil {
+		return nil
+	}
+	if p.Geometry.V.Largest == [3]float64{} {
+		return &p.Geometry.V.Size
+	}
+
+	return &p.Geometry.V.Largest
+}
+
+// Estimate prices one copy made entirely of the given filament, or returns nil when there is
+// no file to measure.
+func (p *Print) Estimate(ctx context.Context, filament spoolman.Filament) *pricing.Estimate {
+	if p.Geometry == nil {
+		return nil
+	}
+
+	geometry := p.Geometry.V
+	grams := geometry.SlicedGrams
+	if grams <= 0 {
+		grams = pricing.Grams(geometry.Volume, geometry.Area, filament.Density)
+	}
+	estimate := services.From(ctx).Rates.Estimate(grams, geometry.SlicedSeconds/3600, filament.PricePerKg)
+
+	return &estimate
+}

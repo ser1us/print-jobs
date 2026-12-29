@@ -1,0 +1,112 @@
+import { Head, Link, usePage } from '@inertiajs/react';
+import { useEffect, type ReactNode } from 'react';
+import { useLocale, useT } from '../lang';
+
+interface SharedProps {
+    [key: string]: unknown;
+    name: string;
+    auth: { user: { name: string } | null; admin: boolean; pending: number };
+}
+
+export default function AppLayout({
+    title,
+    wide = false,
+    children,
+}: {
+    title: string;
+    wide?: boolean;
+    children: ReactNode;
+}) {
+    const { props, flash } = usePage<SharedProps>();
+    const status = (flash as Record<string, unknown> | undefined)?.status;
+
+    const t = useT();
+    const locale = useLocale();
+    useEffect(() => {
+        document.documentElement.lang = locale;
+    }, [locale]);
+
+    const width = wide ? 'max-w-[100rem]' : 'max-w-5xl';
+
+    return (
+        <div className="min-h-screen bg-stone-50 text-stone-900">
+            <Head title={title} />
+            <header className="border-b border-stone-200 bg-white">
+                <div className={`mx-auto flex ${width} items-center justify-between gap-4 px-4 py-3`}>
+                    <Link href="/" className="font-semibold">
+                        {props.name}
+                    </Link>
+                    <div className="flex items-center gap-4 text-sm text-stone-600">
+                        {props.auth.user && (
+                            <>
+                                {props.auth.admin && (
+                                    <Link href="/people" className="hover:underline">
+                                        {t('People')}
+                                        {props.auth.pending > 0 && (
+                                            <span className="ml-1.5 rounded-full bg-amber-200 px-2 py-0.5 text-xs font-medium text-amber-950">
+                                                {t(':count new', { count: props.auth.pending })}
+                                            </span>
+                                        )}
+                                    </Link>
+                                )}
+                                <span className="hidden sm:inline">
+                                    {props.auth.user.name}
+                                    {props.auth.admin && ` (${t('admin')})`}
+                                </span>
+                                <Link
+                                    href="/logout"
+                                    method="post"
+                                    as="button"
+                                    className="cursor-pointer hover:underline"
+                                >
+                                    {t('Log out')}
+                                </Link>
+                            </>
+                        )}
+                        <LanguageSwitcher />
+                    </div>
+                </div>
+            </header>
+            <main className={`mx-auto flex ${width} flex-col gap-6 px-4 py-8`}>
+                {typeof status === 'string' && (
+                    <p role="status" className="rounded-md bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
+                        {status}
+                    </p>
+                )}
+                {children}
+            </main>
+        </div>
+    );
+}
+
+const languages = [
+    { locale: 'de', name: 'Deutsch' },
+    { locale: 'en', name: 'English' },
+] as const;
+
+function LanguageSwitcher() {
+    const current = useLocale();
+
+    return (
+        <div className="flex overflow-hidden rounded-md border border-stone-300 text-xs font-medium">
+            {languages.map(({ locale, name }) => (
+                <Link
+                    key={locale}
+                    href="/locale"
+                    method="put"
+                    data={{ locale }}
+                    as="button"
+                    preserveScroll
+                    preserveState
+                    lang={locale}
+                    aria-label={name}
+                    title={name}
+                    aria-pressed={current === locale}
+                    className="cursor-pointer px-2 py-1 uppercase hover:bg-stone-100 aria-pressed:bg-stone-700 aria-pressed:text-white"
+                >
+                    {locale}
+                </Link>
+            ))}
+        </div>
+    );
+}

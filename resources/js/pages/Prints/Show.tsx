@@ -1,0 +1,611 @@
+import { Form, Link, useForm, usePage } from '@inertiajs/react';
+import { lazy, Suspense, useState, type SubmitEvent } from 'react';
+import { Field, input, primaryButton, PrinterSelect, StatusBadge, Swatch } from '../../components/ui';
+import { StockNote } from '../../components/StockNote';
+import { Rich, useLocale, useT } from '../../lang';
+import AppLayout from '../../layouts/AppLayout';
+import {
+    francs,
+    misfit,
+    needsFilament,
+    printSlots,
+    statusLabels,
+    uniqueFilaments,
+    type BankAccount,
+    type Estimate,
+    type FilamentOption,
+    type Print,
+    type Printer,
+    type Stock,
+} from '../../types/print';
+
+const ModelViewer = lazy(() => import('../../components/ModelViewer'));
+const QrBill = lazy(() => import('../../components/QrBill'));
+
+interface Props {
+    print: Print;
+    filaments: FilamentOption[] | null;
+    twintPhone: string;
+    bankAccount?: BankAccount | null;
+    printers: Printer[];
+    stock?: Stock;
+}
+
+const unpicked = '#a8a29e';
+
+function estimateRappen(estimate: Estimate, quantity: number): number {
+    return Math.ceil((estimate.filament + estimate.electricity) * quantity * 20 - 1e-6) * 5;
+}
+
+export default function Show({ print, filaments, twintPhone, bankAccount, printers, stock }: Props) {
+    const t = useT();
+    const { auth } = usePage<{ auth: { admin: boolean; user: { email: string } } }>().props;
+    const slots = printSlots(print);
+    const [picked, setPicked] = useState(() => slots.map((_, index) => print.filaments?.[index]?.id ?? 0));
+    const known = [...(filaments ?? []), ...(print.filaments ?? [])];
+    const colors = slots.map(
+        (slot, index) => known.find((filament) => filament.id === picked[index])?.colors[0] ?? (slot.color || unpicked),
+    );
+
+    return (
+        <AppLayout title={print.title}>
+            <div className="flex flex-wrap items-center gap-3">
+                <h1 className="text-2xl font-semibold break-words">{print.title}</h1>
+                <StatusBadge status={print.status} />
+            </div>
+            <div className="grid gap-8 lg:grid-cols-[3fr_2fr]">
+                <div className="flex min-w-0 flex-col gap-3">
+                    {print.geometry ? (
+                        <>
+                            <Suspense fallback={<div className="h-80 rounded-lg bg-stone-100 sm:h-[28rem]" />}>
+                                <ModelViewer
+                                    url={`/prints/${print.id}/mesh`}
+                                    colors={colors}
+                                    groups={slots.map((slot) => slot.triangles)}
+                                />
+                            </Suspense>
+                            <p className="text-sm text-stone-600">
+                                {t(':size mm in total. Drag to rotate, scroll to zoom.', {
+                                    size: print.geometry.size.map((side) => Math.round(side)).join(' × '),
+                                })}
+                            </p>
+                        </>
+                    ) : (
+                        <>
+                            {print.image_url && (
+                                <img
+                                    src={print.image_url}
+                                    alt={t('Photo of :title', { title: print.title })}
+                                    referrerPolicy="no-referrer"
+                                    className="max-h-[28rem] w-full rounded-lg bg-stone-100 object-contain"
+                                />
+                            )}
+                            {print.status === 'draft' ? (
+                                <AddFile print={print} />
+                            ) : (
+                                <p className="text-sm text-stone-600">
+                                    {t("There's no 3D preview because only a link was given.")}
+                                </p>
+                            )}
+                        </>
+                    )}
+                    <div className="flex flex-wrap gap-4 text-sm">
+                        {print.source_url && (
+                            <a
+                                href={print.source_url}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="text-teal-800 underline"
+                            >
+                                {t("Open the model's page")}
+                            </a>
+                        )}
+                        {print.geometry && (
+                            <a href={`/prints/${print.id}/file`} className="text-teal-800 underline">
+                                {t('Download file')}
+                            </a>
+                        )}
+                    </div>
+                </div>
+                <div className="flex min-w-0 flex-col gap-6">
+                    {print.status === 'draft' ? (
+                        <SubmitForm
+                            print={print}
+                            filaments={filaments}
+                            printers={printers}
+                            colors={colors}
+                            picked={picked}
+                            onPick={setPicked}
+                        />
+                    ) : (
+                        <Summary
+                            print={print}
+                            twintPhone={twintPhone}
+                            bankAccount={bankAccount ?? null}
+                            admin={auth.admin}
+                        />
+                    )}
+                    {needsFilament(print) && print.filaments && (
+                        <div className="flex flex-col gap-3 text-sm">
+                            <h2 className="font-semibold">{t('Filament stock')}</h2>
+                            {uniqueFilaments(print).map((filament) => (
+                                <div key={filament.id}>
+                                    {filament.name}
+                                    {filament.grams > 0 &&
+                                        ` · ${t('needs :grams g', { grams: Math.ceil(filament.grams) })}`}
+                                    <StockNote
+                                        filament={filament}
+                                        stock={stock}
+                                        detail={auth.admin ? 'admin' : 'customer'}
+                                    />
+                                </div>
+                            ))}
+                        </div>
+                    )}
+                    {print.status !== 'draft' && print.user?.email === auth.user.email && (
+                        <Link
+                            href={`/prints/${print.id}/reorder`}
+                            method="post"
+                            as="button"
+                            className="cursor-pointer self-start rounded-md border border-stone-300 bg-white px-4 py-2 text-sm font-medium hover:bg-stone-100"
+                        >
+                            {t('Order again')}
+                        </Link>
+                    )}
+                    {auth.admin && print.status !== 'draft' && (
+                        <>
+                            <div className="flex flex-col gap-1.5 border-t border-stone-200 pt-6 text-sm">
+                                <span className="font-medium">{t('Printer')}</span>
+                                <PrinterSelect print={print} printers={printers} />
+                            </div>
+                            <ReviewForm key={print.status} print={print} />
+                        </>
+                    )}
+                </div>
+            </div>
+        </AppLayout>
+    );
+}
+
+function AddFile({ print }: { print: Print }) {
+    const t = useT();
+
+    return (
+        <Form
+            action={`/prints/${print.id}/file`}
+            method="post"
+            className="flex flex-col gap-4 rounded-lg border border-stone-200 bg-white p-5 text-sm"
+        >
+            {({ errors, processing }) => (
+                <>
+                    <p>
+                        {t('Want a 3D preview and a price estimate?')}{' '}
+                        {print.source_url && (
+                            <Rich
+                                text=":link and add it here."
+                                values={{
+                                    link: (
+                                        <a
+                                            href={print.source_url}
+                                            target="_blank"
+                                            rel="noreferrer"
+                                            className="text-teal-800 underline"
+                                        >
+                                            {t("Download the 3MF or STL from the model's page")}
+                                        </a>
+                                    ),
+                                }}
+                            />
+                        )}
+                    </p>
+                    <Field label={t('3MF or STL file (up to 100 MB)')} error={errors.file}>
+                        <input name="file" type="file" accept=".3mf,.stl" required className={input} />
+                    </Field>
+                    <button disabled={processing} className={`${primaryButton} self-start`}>
+                        {t(processing ? 'Reading the model…' : 'Add file')}
+                    </button>
+                </>
+            )}
+        </Form>
+    );
+}
+
+function SubmitForm({
+    print,
+    filaments,
+    printers,
+    colors,
+    picked,
+    onPick,
+}: {
+    print: Print;
+    filaments: FilamentOption[] | null;
+    printers: Printer[];
+    colors: string[];
+    picked: number[];
+    onPick: (picked: number[]) => void;
+}) {
+    const t = useT();
+    const locale = useLocale();
+    const slots = printSlots(print);
+    const [active, setActive] = useState(0);
+    const [material, setMaterial] = useState('');
+    const { data, setData, transform, post, processing, errors } = useForm({
+        quantity: print.quantity,
+        notes: print.notes ?? '',
+    });
+    const problems = errors as Record<string, string | undefined>;
+
+    if (!filaments) {
+        return (
+            <p className="text-sm text-stone-600">
+                {t(
+                    "The filament list isn't available right now. Your upload is saved, so reload this page in a moment.",
+                )}
+            </p>
+        );
+    }
+
+    const materials = [...new Set(filaments.map((filament) => filament.material))];
+    const shown = filaments.filter((filament) => material === '' || filament.material === material);
+    const chosen = picked.map((id) => filaments.find((filament) => filament.id === id));
+    const complete = chosen.every((filament) => filament !== undefined);
+    const tooMany = new Set(picked.filter((id) => id > 0)).size > 4;
+    const total = complete ? totalEstimate(chosen, slots) : null;
+    const fits = printers.some((printer) => misfit(print, printer, picked) === null);
+    const fitsAlone = printers.some((printer) => misfit(print, printer, []) === null);
+
+    function grams(filament: FilamentOption, slot: number): number {
+        return slots.reduce(
+            (sum, { share }, index) =>
+                index === slot || picked[index] === filament.id
+                    ? sum + (filament.estimate?.grams ?? 0) * share * data.quantity
+                    : sum,
+            0,
+        );
+    }
+
+    const short = [
+        ...new Set(
+            chosen.flatMap((filament, index) =>
+                filament && grams(filament, index) + filament.queued > filament.remaining ? [filament.name] : [],
+            ),
+        ),
+    ];
+
+    function submit(event: SubmitEvent) {
+        event.preventDefault();
+        transform((values) => ({ ...values, filament_ids: picked }));
+        post(`/prints/${print.id}/submission`);
+    }
+
+    return (
+        <>
+            <form onSubmit={submit} className="flex flex-col gap-5">
+                {slots.length > 1 && (
+                    <div className="flex flex-col gap-2 text-sm">
+                        <p className="font-medium">
+                            {t('This model has :count colours. Pick a filament for each.', { count: slots.length })}
+                        </p>
+                        <div className="flex flex-wrap gap-2">
+                            {slots.map((_, index) => (
+                                <button
+                                    key={index}
+                                    type="button"
+                                    aria-pressed={active === index}
+                                    onClick={() => setActive(index)}
+                                    className="flex cursor-pointer items-center gap-2 rounded-md border border-stone-300 bg-white px-2.5 py-1.5 aria-pressed:border-teal-700 aria-pressed:bg-teal-50"
+                                >
+                                    <Swatch colors={[colors[index]]} />
+                                    {t('Colour :number', { number: index + 1 })}
+                                    {chosen[index] && <span aria-label={t('chosen')}>✓</span>}
+                                </button>
+                            ))}
+                        </div>
+                        {chosen[active] && (
+                            <button
+                                type="button"
+                                onClick={() => onPick(picked.map(() => picked[active]))}
+                                className="cursor-pointer self-start text-teal-800 underline"
+                            >
+                                {t('Use :name for everything', { name: chosen[active].name })}
+                            </button>
+                        )}
+                    </div>
+                )}
+                <Field label={t('Material')}>
+                    <select value={material} onChange={(event) => setMaterial(event.target.value)} className={input}>
+                        <option value="">{t('All materials')}</option>
+                        {materials.map((name) => (
+                            <option key={name}>{name}</option>
+                        ))}
+                    </select>
+                </Field>
+                <fieldset className="flex flex-col gap-1.5 text-sm">
+                    <legend className="mb-1.5 font-medium">
+                        {slots.length > 1 ? t('Filament for colour :number', { number: active + 1 }) : t('Filament')}
+                    </legend>
+                    <div className="max-h-72 divide-y divide-stone-200 overflow-y-auto rounded-md border border-stone-300 bg-white">
+                        {shown.map((filament) => {
+                            const short = grams(filament, active) + filament.queued > filament.remaining;
+
+                            return (
+                                <label
+                                    key={filament.id}
+                                    className="flex cursor-pointer items-center gap-3 px-3 py-2 has-checked:bg-teal-50"
+                                >
+                                    <input
+                                        type="radio"
+                                        name="filament"
+                                        checked={picked[active] === filament.id}
+                                        onChange={() =>
+                                            onPick(picked.map((id, index) => (index === active ? filament.id : id)))
+                                        }
+                                    />
+                                    <Swatch colors={filament.colors} />
+                                    <span className="min-w-0 flex-1">
+                                        <span className="block break-words">{filament.name}</span>
+                                        <span className="text-stone-600">
+                                            {filament.vendor} {filament.material} ·{' '}
+                                            {t(':grams g left', { grams: Math.floor(filament.remaining) })}
+                                        </span>
+                                        {short && (
+                                            <span className="block text-amber-800">
+                                                {t('Not enough in stock, may take longer')}
+                                            </span>
+                                        )}
+                                    </span>
+                                </label>
+                            );
+                        })}
+                    </div>
+                    {problems.filament_ids && <span className="text-red-700">{problems.filament_ids}</span>}
+                    {tooMany && (
+                        <span className="text-red-700">
+                            {t('A print can use up to 4 different filaments. Use the same one for some colours.')}
+                        </span>
+                    )}
+                </fieldset>
+                <Field label={t('Copies')} error={errors.quantity}>
+                    <input
+                        type="number"
+                        min={1}
+                        max={100}
+                        required
+                        value={data.quantity || ''}
+                        onChange={(event) => setData('quantity', event.target.valueAsNumber || 0)}
+                        className={input}
+                    />
+                </Field>
+                <Field label={t('Notes (optional)')} error={errors.notes}>
+                    <textarea
+                        rows={3}
+                        maxLength={2000}
+                        value={data.notes}
+                        onChange={(event) => setData('notes', event.target.value)}
+                        className={input}
+                    />
+                </Field>
+                {!fits && !tooMany && (
+                    <p className="rounded-md bg-amber-50 p-3 text-sm text-amber-950">
+                        {t(
+                            fitsAlone
+                                ? 'This size and number of colours may not work together on the available printers.'
+                                : 'This looks too big for the available printers.',
+                        )}{' '}
+                        {t('You can still submit it, and it will be checked.')}
+                    </p>
+                )}
+                {short.length > 0 && (
+                    <p className="rounded-md bg-amber-50 p-3 text-sm text-amber-950">
+                        {t(
+                            "There isn't enough :names in stock for this and the prints already waiting. You can still submit it, but it may take longer.",
+                            { names: new Intl.ListFormat(locale).format(short) },
+                        )}
+                    </p>
+                )}
+                {total && data.quantity > 0 && (
+                    <div className="rounded-md bg-stone-100 p-4 text-sm">
+                        <p className="text-lg font-semibold tabular-nums">
+                            {t('About :price for material', { price: francs(estimateRappen(total, data.quantity)) })}
+                        </p>
+                        <p className="font-medium">
+                            {t(
+                                'This is only a rough cost for filament and electricity. Work and time are added on top.',
+                            )}
+                        </p>
+                        <p className="text-stone-600">
+                            {t(
+                                "Roughly :grams g of filament and :hours h of printing. You'll get the final price before anything is printed.",
+                                {
+                                    grams: Math.ceil(total.grams * data.quantity),
+                                    hours: Math.max(1, Math.round(total.hours * data.quantity)),
+                                },
+                            )}
+                        </p>
+                    </div>
+                )}
+                <button disabled={processing || !complete || tooMany} className={primaryButton}>
+                    {t('Submit print')}
+                </button>
+            </form>
+            <Link
+                href={`/prints/${print.id}`}
+                method="delete"
+                as="button"
+                className="cursor-pointer self-start text-sm text-red-700 hover:underline"
+            >
+                {t('Delete this draft')}
+            </Link>
+        </>
+    );
+}
+
+function totalEstimate(chosen: (FilamentOption | undefined)[], slots: { share: number }[]): Estimate | null {
+    const total: Estimate = { grams: 0, hours: 0, filament: 0, electricity: 0 };
+    for (const [index, filament] of chosen.entries()) {
+        if (!filament?.estimate) return null;
+        const { share } = slots[index];
+        total.grams += filament.estimate.grams * share;
+        total.hours += filament.estimate.hours * share;
+        total.filament += filament.estimate.filament * share;
+        total.electricity += filament.estimate.electricity * share;
+    }
+
+    return total;
+}
+
+interface SummaryProps {
+    print: Print;
+    twintPhone: string;
+    bankAccount: BankAccount | null;
+    admin: boolean;
+}
+
+function Summary({ print, twintPhone, bankAccount, admin }: SummaryProps) {
+    const t = useT();
+    const price = print.status === 'submitted' ? null : print.price_rappen;
+
+    return (
+        <>
+            <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-3 text-sm">
+                {print.user && (
+                    <>
+                        <dt className="text-stone-600">{t('For')}</dt>
+                        <dd className="break-words">
+                            {print.user.name} ({print.user.email})
+                        </dd>
+                    </>
+                )}
+                {print.filaments && (
+                    <>
+                        <dt className="text-stone-600">{t('Filament')}</dt>
+                        <dd className="flex flex-col gap-2">
+                            {uniqueFilaments(print).map((filament) => (
+                                <span key={filament.id} className="flex items-center gap-2">
+                                    <Swatch colors={filament.colors} />
+                                    {filament.vendor} {filament.name} ({filament.material})
+                                </span>
+                            ))}
+                        </dd>
+                    </>
+                )}
+                <dt className="text-stone-600">{t('Copies')}</dt>
+                <dd>{print.quantity}</dd>
+                {print.notes && (
+                    <>
+                        <dt className="text-stone-600">{t('Notes')}</dt>
+                        <dd className="break-words whitespace-pre-wrap">{print.notes}</dd>
+                    </>
+                )}
+                {print.decline_reason && (
+                    <>
+                        <dt className="text-stone-600">{t('Declined because')}</dt>
+                        <dd className="break-words whitespace-pre-wrap">{print.decline_reason}</dd>
+                    </>
+                )}
+                {print.estimate_rappen !== null && (
+                    <>
+                        <dt className="text-stone-600">{t('Material estimate')}</dt>
+                        <dd>
+                            {t('about :price', { price: francs(print.estimate_rappen) })}
+                            {price === null && (
+                                <span className="block text-stone-600">{t('Work and time are added on top.')}</span>
+                            )}
+                        </dd>
+                    </>
+                )}
+                <dt className="text-stone-600">{t('Final price')}</dt>
+                <dd className="font-semibold">{price === null ? t('Not set yet') : francs(price)}</dd>
+            </dl>
+            {price !== null && price > 0 && print.status !== 'declined' && (
+                <div className="flex flex-col gap-4 rounded-md bg-stone-100 p-4 text-sm">
+                    {print.paid_at ? (
+                        <p className="font-medium">{t('Paid. Thank you!')}</p>
+                    ) : twintPhone ? (
+                        <p>
+                            <Rich
+                                text="Please TWINT :price to :phone with the message :message."
+                                values={{
+                                    price: <strong>{francs(price)}</strong>,
+                                    phone: <strong>{twintPhone}</strong>,
+                                    message: <strong>{t('Print #:id', { id: print.id })}</strong>,
+                                }}
+                            />
+                        </p>
+                    ) : (
+                        !bankAccount && <p>{t("Payment is by TWINT. You'll be told where to send it.")}</p>
+                    )}
+                    {bankAccount && (
+                        <Suspense fallback={null}>
+                            <QrBill printId={print.id} rappen={price} account={bankAccount} admin={admin} />
+                        </Suspense>
+                    )}
+                </div>
+            )}
+        </>
+    );
+}
+
+function ReviewForm({ print }: { print: Print }) {
+    const t = useT();
+
+    return (
+        <Form
+            action={`/prints/${print.id}/review`}
+            method="put"
+            transform={(data) => ({ ...data, paid: data.paid === 'on' })}
+            className="flex flex-col gap-4 border-t border-stone-200 pt-6"
+        >
+            {({ errors, processing }) => (
+                <>
+                    <h2 className="font-semibold">{t('Review')}</h2>
+                    <Field label={t('Status')} error={errors.status}>
+                        <select name="status" defaultValue={print.status} className={input}>
+                            {(['submitted', 'accepted', 'printing', 'done', 'collected', 'declined'] as const).map(
+                                (status) => (
+                                    <option key={status} value={status}>
+                                        {t(statusLabels[status])}
+                                    </option>
+                                ),
+                            )}
+                        </select>
+                    </Field>
+                    <Field label={t('Final price (CHF)')} error={errors.price}>
+                        <input
+                            name="price"
+                            type="number"
+                            min={0}
+                            step={0.05}
+                            defaultValue={print.price_rappen === null ? '' : (print.price_rappen / 100).toFixed(2)}
+                            className={input}
+                        />
+                        {print.estimate_rappen !== null && (
+                            <span className="text-stone-600">
+                                {t('Material is about :price. Add your work and time.', {
+                                    price: francs(print.estimate_rappen),
+                                })}
+                            </span>
+                        )}
+                    </Field>
+                    <Field label={t('Reason, if declined (the customer sees this)')} error={errors.reason}>
+                        <textarea
+                            name="reason"
+                            rows={2}
+                            maxLength={1000}
+                            defaultValue={print.decline_reason ?? ''}
+                            className={input}
+                        />
+                    </Field>
+                    <label className="flex items-center gap-2 text-sm">
+                        <input name="paid" type="checkbox" defaultChecked={print.paid_at !== null} />
+                        {t('Paid')}
+                    </label>
+                    <button disabled={processing} className={primaryButton}>
+                        {t('Save')}
+                    </button>
+                </>
+            )}
+        </Form>
+    );
+}

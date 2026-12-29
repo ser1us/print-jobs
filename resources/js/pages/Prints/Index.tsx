@@ -1,0 +1,52 @@
+import { Link } from '@inertiajs/react';
+import { primaryButton, StatusBadge, Swatch } from '../../components/ui';
+import { useT } from '../../lang';
+import AppLayout from '../../layouts/AppLayout';
+import { francs, type Print } from '../../types/print';
+
+export default function Index({ prints }: { prints: Print[] }) {
+    const t = useT();
+
+    return (
+        <AppLayout title={t('Prints')}>
+            <div className="flex items-center justify-between gap-4">
+                <h1 className="text-2xl font-semibold">{t('Your prints')}</h1>
+                <Link href="/prints/create" className={primaryButton}>
+                    {t('New print')}
+                </Link>
+            </div>
+            {prints.length === 0 ? (
+                <p className="text-stone-600">{t('Nothing here yet. Start by uploading a 3MF or STL file.')}</p>
+            ) : (
+                <ul className="divide-y divide-stone-200 rounded-lg border border-stone-200 bg-white">
+                    {prints.map((print) => (
+                        <li key={print.id}>
+                            <Link
+                                href={`/prints/${print.id}`}
+                                className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 hover:bg-stone-50"
+                            >
+                                <Swatch
+                                    colors={print.filaments?.flatMap((filament) => filament.colors.slice(0, 1)) ?? []}
+                                />
+                                <span className="min-w-40 flex-1">
+                                    <span className="block font-medium break-words">{print.title}</span>
+                                    <span className="text-sm text-stone-600">
+                                        #{print.id}
+                                        {print.quantity > 1 && ` · ${t(':count copies', { count: print.quantity })}`}
+                                    </span>
+                                </span>
+                                <span className="text-sm tabular-nums">
+                                    {print.price_rappen !== null && print.status !== 'submitted'
+                                        ? `${francs(print.price_rappen)}${print.paid_at ? ` · ${t('paid')}` : ''}`
+                                        : print.estimate_rappen !== null &&
+                                          t('about :price + work', { price: francs(print.estimate_rappen) })}
+                                </span>
+                                <StatusBadge status={print.status} />
+                            </Link>
+                        </li>
+                    ))}
+                </ul>
+            )}
+        </AppLayout>
+    );
+}

@@ -22,7 +22,7 @@ func set(r *web.Request, admin bool) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if admin && (user.Access != models.AccessApproved || user.EmailVerifiedAt == nil) {
+	if admin && user.Access != models.AccessApproved {
 		return web.Invalid("admin", lang.Get(r, "Approve this person first."))
 	}
 

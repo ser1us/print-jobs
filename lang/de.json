@@ -10,6 +10,7 @@
     "All rights reserved.": "Alle Rechte vorbehalten.",
     "Approve this person first.": "Gib diese Person zuerst frei.",
     "Choose a 3MF or STL file.": "Wähle eine 3MF- oder STL-Datei.",
+    "current password": "Aktuelles Passwort",
     "email": "E-Mail",
     "filament ids": "Filament",
     "file": "Datei",
@@ -17,11 +18,13 @@
     "If the button doesn't work, paste this URL into your browser:": "Falls der Knopf nicht funktioniert, füge diese Adresse in deinen Browser ein:",
     "locale": "Sprache",
     "Model from :site": "Modell von :site",
+    "name": "Name",
     "New print to review": "Neuer Druck zu prüfen",
     "New sign-up": "Neue Anmeldung",
     "Next": "Weiter",
     "notes": "Bemerkungen",
     "One of these filaments is no longer in stock.": "Eines dieser Filamente ist nicht mehr an Lager.",
+    "password": "Passwort",
     "Pick a filament for every colour.": "Wähle für jede Farbe ein Filament.",
     "Previous": "Zurück",
     "price": "Preis",
@@ -180,6 +183,7 @@
     "This link expires in :minutes minutes. If you didn't ask to reset your password, you can ignore this email.": "Dieser Link läuft in :minutes Minuten ab. Falls du dein Passwort nicht zurücksetzen wolltest, kannst du diese E-Mail ignorieren.",
     "This link expires in :minutes minutes. If you didn't create an account, you can ignore this email.": "Dieser Link läuft in :minutes Minuten ab. Falls du kein Konto erstellt hast, kannst du diese E-Mail ignorieren.",
     "This password reset token is invalid.": "Dieser Link zum Zurücksetzen des Passworts ist ungültig.",
+    "This person already has an account.": "Diese Person hat bereits ein Konto.",
     "This print already has a file.": "Dieser Druck hat bereits eine Datei.",
     "title": "Name",
     "Too many attempts. Please try again in :seconds seconds.": {
@@ -195,7 +199,8 @@
     "Use the button below to verify the email address for your :app account.": "Bestätige mit dem Knopf unten die E-Mail-Adresse für dein Konto bei :app.",
     "Verify email address": "E-Mail-Adresse bestätigen",
     "Verify your email address": "Bestätige deine E-Mail-Adresse",
-    "We couldn't confirm your email address.": "Wir konnten deine E-Mail-Adresse nicht bestätigen.",
     "We received a request to reset the password for your :app account. Use the button below to choose a new password.": "Jemand möchte das Passwort für dein Konto bei :app zurücksetzen. Wähle mit dem Knopf unten ein neues Passwort.",
-    "Your login has expired. Please log in again.": "Deine Anmeldung ist abgelaufen. Bitte melde dich erneut an."
+    "You can't sign up with this address.": "Mit dieser Adresse kannst du dich nicht registrieren.",
+    "Your login has expired. Please log in again.": "Deine Anmeldung ist abgelaufen. Bitte melde dich erneut an.",
+    "Your password is changed. You're logged out on your other devices.": "Dein Passwort ist geändert. Auf deinen anderen Geräten bist du abgemeldet."
 }

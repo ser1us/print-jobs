@@ -5,9 +5,6 @@ import (
 	"net/url"
 	"testing"
 
-	"go.laravel.com/auth/social"
-	"go.laravel.com/db"
-
 	"app/database/factories"
 	"app/models"
 	"app/tests"
@@ -40,16 +37,6 @@ func TestAdminsCantBeBlocked(t *testing.T) {
 	boss := admin(client)
 
 	client.ActingAs(&boss).Put(fmt.Sprintf("/people/%d", boss.ID), url.Values{"access": {"blocked"}}).AssertInvalid("access")
-}
-
-func TestInvitedPeopleGetStraightIn(t *testing.T) {
-	client := tests.New(t)
-	boss := admin(client)
-	client.ActingAs(&boss).Post("/invites", url.Values{"email": {"Ada@Example.com"}})
-	google := client.FakeSocial(social.Google, &social.Profile{ID: "g-1", Name: "Ada", Email: "ada@example.com", EmailVerified: true})
-	google.Get("/auth/google/callback").AssertRedirect("/")
-	client.AssertDatabaseHas("users", db.Values{"email": "ada@example.com", "access": models.AccessApproved})
-	client.AssertDatabaseCount("invites", 0)
 }
 
 func TestTheOwnerChoosesOtherAdmins(t *testing.T) {

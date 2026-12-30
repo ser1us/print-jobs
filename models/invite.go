@@ -2,7 +2,7 @@ package models
 
 import "time"
 
-// Invite approves an email address before its owner first logs in.
+// Invite lets one person sign up through its link without waiting for approval.
 type Invite struct {
 	ID        int64     `json:"id"`
 	Email     string    `json:"email"`

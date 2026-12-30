@@ -8,7 +8,7 @@ interface Props {
 }
 
 const messages: Record<number, Text> = {
-    403: "You can't do that.",
+    403: "You can't do that, or this link has expired or was already used.",
     404: "This page doesn't exist.",
     413: 'This file is too big.',
     419: 'This page has expired. Reload it and try again.',

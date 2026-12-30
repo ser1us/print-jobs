@@ -8,12 +8,7 @@ The app runs in Docker. Tailscale Funnel gives it a public https address, so no 
    - DNS: MagicDNS and HTTPS certificates are on.
    - Access controls: Funnel is in the policy ("Add Funnel to policy").
    - Settings, Keys: create an auth key and put it in `TS_AUTHKEY` in `.env.production`.
-2. **Google** ([credentials](https://console.cloud.google.com/apis/credentials))
-   - Create an OAuth client ID of type "Web application".
-   - Authorized redirect URI: `APP_URL` from `.env.production`, followed by `/auth/google/callback`.
-   - Put the ID and secret in `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
-   - Publish the consent screen. While it's in testing, only the listed test users can log in.
-3. **NAS**
+2. **NAS**
    - Install Docker from the App Center.
    - Control Panel, Terminal: turn on SSH.
 
@@ -22,6 +17,8 @@ The app runs in Docker. Tailscale Funnel gives it a public https address, so no 
 Run this on the computer, not on the NAS. It does both:
 
     ./deploy/deploy.sh user@nas-address
+
+The first time, it ends with a link to set the owner's password. The link works once, for 7 days.
 
 Set `NAS_PORT` for another SSH port, and `NAS_DIR` for another folder than `/volume1/docker/print-jobs`.
 
@@ -37,3 +34,9 @@ Each update first copies the database to `backups` and keeps the ten newest copi
     sudo docker compose ps
     sudo docker compose logs --tail 50 app
     sudo docker compose logs --tail 50 tailscale
+
+To get a new link for a forgotten owner password:
+
+    sudo docker compose exec app /app/print-jobs owner:link --reset
+
+People who forget theirs get a link from an admin, on the People page.

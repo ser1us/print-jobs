@@ -5,12 +5,14 @@ import (
 	"errors"
 	"strings"
 
+	"go.laravel.com/lang"
 	"go.laravel.com/model"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
 	"app/models"
+	"app/services"
 )
 
 type NewInvite struct {
@@ -28,17 +30,12 @@ func Store(r *web.Request) *web.Response {
 	}
 	email := strings.ToLower(form.Email)
 
-	user, err := model.Query[models.User]().WhereRaw("lower(email) = ?", email).First(r)
-	if err == nil {
-		user.Access = models.AccessApproved
-		if err := model.Save(r, &user); err != nil {
-			return web.Fail(err)
-		}
-
-		return web.Back()
-	}
-	if !errors.Is(err, sql.ErrNoRows) {
+	taken, err := model.Query[models.User]().WhereRaw("lower(email) = ?", email).Exists(r)
+	if err != nil {
 		return web.Fail(err)
+	}
+	if taken || services.From(r).IsAdminEmail(email) {
+		return web.Invalid("email", lang.Get(r, "This person already has an account."))
 	}
 
 	_, err = model.Query[models.Invite]().WhereEq("email", email).First(r)

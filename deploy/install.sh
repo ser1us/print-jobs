@@ -32,3 +32,5 @@ if ! docker compose up -d --remove-orphans; then
     exit 1
 fi
 docker compose ps
+echo
+docker compose exec -T app /app/print-jobs owner:link

@@ -9,7 +9,6 @@ import (
 	"strconv"
 	"testing"
 
-	"go.laravel.com/auth/social"
 	"go.laravel.com/db"
 	"go.laravel.com/httpclienttest"
 	"go.laravel.com/laraveltest"
@@ -87,15 +86,6 @@ func TestGuestsMustLogIn(t *testing.T) {
 	client.Get("/prints/create").AssertRedirect("/login")
 	client.Get("/login").AssertOK().AssertInertia("Login").AssertProp("devLogin", false)
 	client.Post("/dev-login", url.Values{"email": {"boss@example.com"}}).AssertNotFound()
-}
-
-func TestPeopleCanLogInWithGoogle(t *testing.T) {
-	client := tests.New(t)
-	google := client.FakeSocial(social.Google, &social.Profile{ID: "g-1", Name: "Ada", Email: "ada@example.com", EmailVerified: true})
-
-	google.Get("/auth/google/callback").AssertRedirect("/")
-	client.Get("/").AssertRedirect("/waiting")
-	client.AssertDatabaseHas("users", db.Values{"email": "ada@example.com", "provider_id": "g-1"})
 }
 
 func TestUploadingAndSubmittingAPrint(t *testing.T) {

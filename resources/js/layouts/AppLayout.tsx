@@ -49,10 +49,11 @@ export default function AppLayout({
                                         )}
                                     </Link>
                                 )}
-                                <span className="hidden sm:inline">
-                                    {props.auth.user.name}
-                                    {props.auth.admin && ` (${t('admin')})`}
-                                </span>
+                                <Link href="/account" className="hover:underline">
+                                    <span className="hidden sm:inline">{props.auth.user.name}</span>
+                                    <span className="sm:hidden">{t('Account')}</span>
+                                    <span className="hidden sm:inline">{props.auth.admin && ` (${t('admin')})`}</span>
+                                </Link>
                                 <Link
                                     href="/logout"
                                     method="post"

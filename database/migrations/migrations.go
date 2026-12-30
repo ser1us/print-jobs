@@ -16,4 +16,5 @@ var All = []db.Migration{
 	{Name: "2026_12_29_150000_add_image_url_to_prints_table", Run: addImageURLToPrintsTable},
 	{Name: "2026_12_29_160000_add_is_admin_to_users_table", Run: addIsAdminToUsersTable},
 	{Name: "2026_12_29_170000_add_locale_to_users_table", Run: addLocaleToUsersTable},
+	{Name: "2026_12_29_180000_drop_social_login_from_users_table", Run: dropSocialLoginFromUsersTable},
 }

@@ -1,4 +1,4 @@
-// Package devsessions logs developers in without Google. Its route only exists when APP_ENV is local.
+// Package devsessions logs developers in without a password. Its route only exists when APP_ENV is local.
 package devsessions
 
 import (

@@ -1,4 +1,6 @@
 import { Form, Link, router, usePoll } from '@inertiajs/react';
+import { useState } from 'react';
+import { CopyLink } from '../components/CopyLink';
 import { Field, input, primaryButton } from '../components/ui';
 import { useT } from '../lang';
 import AppLayout from '../layouts/AppLayout';
@@ -19,7 +21,7 @@ const smallButton =
 
 interface Props {
     people: Person[];
-    invites: { id: number; email: string }[];
+    invites: { id: number; email: string; link: string }[];
     canChooseAdmins: boolean;
 }
 
@@ -41,10 +43,10 @@ export default function People({ people, invites, canChooseAdmins }: Props) {
             />
             {group('blocked').length > 0 && <Group title={t('Blocked')} people={group('blocked')} empty="" />}
             <section className="flex max-w-xl flex-col gap-3">
-                <h2 className="font-semibold">{t('Approve someone in advance')}</h2>
+                <h2 className="font-semibold">{t('Invite someone')}</h2>
                 <p className="text-sm text-stone-600">
                     {t(
-                        'They get straight in when they log in with this Google address. No email is sent, so tell them yourself.',
+                        'You get a link to send them yourself, for example by chat. It works once, for 30 days, and they can start right away.',
                     )}
                 </p>
                 <Form action="/invites" method="post" resetOnSuccess className="flex items-end gap-3">
@@ -56,17 +58,15 @@ export default function People({ people, invites, canChooseAdmins }: Props) {
                                 </Field>
                             </div>
                             <button disabled={processing} className={primaryButton}>
-                                {t('Add')}
+                                {t('Create link')}
                             </button>
                         </>
                     )}
                 </Form>
                 <ul className="flex flex-col gap-2 text-sm">
                     {invites.map((invite) => (
-                        <li key={invite.id} className="flex items-center justify-between gap-3">
-                            <span className="min-w-0 break-words">
-                                {t(":email (hasn't logged in yet)", { email: invite.email })}
-                            </span>
+                        <li key={invite.id} className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="min-w-0 break-words">{invite.email}</span>
                             <Link
                                 href={`/invites/${invite.id}`}
                                 method="delete"
@@ -76,6 +76,7 @@ export default function People({ people, invites, canChooseAdmins }: Props) {
                             >
                                 {t('Remove')}
                             </Link>
+                            <CopyLink link={invite.link} />
                         </li>
                     ))}
                 </ul>
@@ -96,6 +97,23 @@ function Group({
     canChooseAdmins?: boolean;
 }) {
     const t = useT();
+
+    const [link, setLink] = useState<{ id: number; url: string } | null>(null);
+
+    function newPassword(person: Person) {
+        router.post(
+            `/people/${person.id}/password-link`,
+            {},
+            {
+                preserveScroll: true,
+                preserveState: true,
+                onSuccess: ({ flash }) => {
+                    const url = (flash as Record<string, unknown> | undefined)?.link;
+                    if (typeof url === 'string') setLink({ id: person.id, url });
+                },
+            },
+        );
+    }
 
     function makeAdmin(person: Person) {
         const question = t(
@@ -124,6 +142,15 @@ function Group({
                             {person.admin ? (
                                 <span className="flex items-center gap-3 text-stone-600">
                                     {t(person.owner ? 'Owner' : 'Admin')}
+                                    {canChooseAdmins && (
+                                        <button
+                                            type="button"
+                                            onClick={() => newPassword(person)}
+                                            className={smallButton}
+                                        >
+                                            {t('New password')}
+                                        </button>
+                                    )}
                                     {canChooseAdmins && !person.owner && (
                                         <button
                                             type="button"
@@ -137,7 +164,16 @@ function Group({
                                     )}
                                 </span>
                             ) : (
-                                <span className="flex gap-2">
+                                <span className="flex flex-wrap gap-2">
+                                    {person.access === 'approved' && (
+                                        <button
+                                            type="button"
+                                            onClick={() => newPassword(person)}
+                                            className={smallButton}
+                                        >
+                                            {t('New password')}
+                                        </button>
+                                    )}
                                     {person.access !== 'approved' && (
                                         <button
                                             type="button"
@@ -162,6 +198,17 @@ function Group({
                                         </button>
                                     )}
                                 </span>
+                            )}
+                            {link?.id === person.id && (
+                                <div className="flex w-full flex-col gap-2">
+                                    <p className="text-stone-600">
+                                        {t(
+                                            'Send this link to :name. It works once, for 7 days, and lets them set a new password.',
+                                            { name: person.name },
+                                        )}
+                                    </p>
+                                    <CopyLink link={link.url} />
+                                </div>
                             )}
                         </li>
                     ))}

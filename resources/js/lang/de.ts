@@ -3,7 +3,6 @@ export const de = {
     '3MF or STL file (up to 100 MB)': '3MF- oder STL-Datei (bis 100 MB)',
     ':count copies': ':count Exemplare',
     ':count new': ':count neu',
-    ":email (hasn't logged in yet)": ':email (noch nie angemeldet)',
     ':grams g left': 'Noch :grams g',
     ':grams g left, but the queue needs :needed g': 'Noch :grams g, aber die Warteschlange braucht :needed g',
     ":grams g left. That isn't enough for all waiting prints, so this may take longer.":
@@ -19,7 +18,6 @@ export const de = {
     'About :price for material': 'Ca. :price für das Material',
     'about :price material': 'ca. :price Material',
     Accepted: 'Angenommen',
-    Add: 'Hinzufügen',
     'Add file': 'Datei hinzufügen',
     Admin: 'Admin',
     admin: 'Admin',
@@ -27,7 +25,6 @@ export const de = {
     'All open prints need :needed g': 'Alle offenen Drucke brauchen :needed g',
     Approve: 'Freigeben',
     'Approve print': 'Druck freigeben',
-    'Approve someone in advance': 'Jemanden im Voraus freigeben',
     Approved: 'Freigegeben',
     Block: 'Sperren',
     Blocked: 'Gesperrt',
@@ -36,7 +33,6 @@ export const de = {
     chosen: 'gewählt',
     'Colour :number': 'Farbe :number',
     Continue: 'Weiter',
-    'Continue with Google': 'Mit Google anmelden',
     Copies: 'Anzahl',
     Decline: 'Ablehnen',
     'Decline print': 'Druck ablehnen',
@@ -63,7 +59,6 @@ export const de = {
     'Loading preview…': 'Vorschau wird geladen …',
     'Location: :places': 'Ort: :places',
     'Log in': 'Anmelden',
-    'Log in without Google': 'Ohne Google anmelden',
     'Log out': 'Abmelden',
     "Make :name an admin? They'll see everyone's prints and email addresses, and can approve prints and people.":
         ':name zum Admin machen? Admins sehen alle Drucke und E-Mail-Adressen und können Drucke und Personen freigeben.',
@@ -153,8 +148,6 @@ export const de = {
         'Für diesen und die schon wartenden Drucke ist zu wenig :names an Lager. Du kannst trotzdem absenden, aber es kann länger dauern.',
     "There's no 3D preview because only a link was given.":
         'Es gibt keine 3D-Vorschau, weil nur ein Link angegeben wurde.',
-    'They get straight in when they log in with this Google address. No email is sent, so tell them yourself.':
-        'Wer sich mit dieser Google-Adresse anmeldet, hat sofort Zugang. Es wird keine E-Mail verschickt, also sag selbst Bescheid.',
     "This account can't request prints here.": 'Mit diesem Konto kannst du hier keine Drucke bestellen.',
     'This file is too big.': 'Diese Datei ist zu gross.',
     'This is only a rough cost for filament and electricity. Work and time are added on top.':
@@ -184,9 +177,41 @@ export const de = {
     'Want a 3D preview and a price estimate?': 'Möchtest du eine 3D-Vorschau und eine Preisschätzung?',
     'Work and time are added on top.': 'Arbeit und Zeit kommen noch dazu.',
     'You can still submit it, and it will be checked.': 'Du kannst es trotzdem absenden, es wird dann geprüft.',
-    "You can't do that.": 'Das darfst du nicht.',
     "You don't have access": 'Du hast keinen Zugang',
     'Your account is waiting for approval': 'Dein Konto wartet auf Freigabe',
     'Your prints': 'Deine Drucke',
     'Your unsent drafts': 'Deine noch nicht gesendeten Entwürfe',
+    Password: 'Passwort',
+    'New here?': 'Neu hier?',
+    'Create an account': 'Konto erstellen',
+    'Forgot your password? Ask the person who prints for you to send you a new link.':
+        'Passwort vergessen? Bitte die Person, die für dich druckt, um einen neuen Link.',
+    'Log in without a password': 'Ohne Passwort anmelden',
+    'New password (at least 8 characters)': 'Neues Passwort (mindestens 8 Zeichen)',
+    'Repeat the password': 'Passwort wiederholen',
+    "You've been invited, so you can start right away.": 'Du bist eingeladen und kannst sofort loslegen.',
+    'Your account is checked before you can order a print.':
+        'Dein Konto wird geprüft, bevor du einen Druck bestellen kannst.',
+    'Your name': 'Dein Name',
+    'I already have an account': 'Ich habe schon ein Konto',
+    'Set your password': 'Lege dein Passwort fest',
+    'For :email': 'Für :email',
+    'Save and log in': 'Speichern und anmelden',
+    'Your account': 'Dein Konto',
+    Account: 'Konto',
+    'Change your password': 'Passwort ändern',
+    'Current password': 'Aktuelles Passwort',
+    'Change password': 'Passwort ändern',
+    Link: 'Link',
+    Copied: 'Kopiert',
+    'Copy link': 'Link kopieren',
+    'Invite someone': 'Jemanden einladen',
+    'You get a link to send them yourself, for example by chat. It works once, for 30 days, and they can start right away.':
+        'Du bekommst einen Link, den du selbst verschickst, zum Beispiel per Chat. Er funktioniert einmal, 30 Tage lang, und die Person kann sofort loslegen.',
+    'Create link': 'Link erstellen',
+    'New password': 'Neues Passwort',
+    'Send this link to :name. It works once, for 7 days, and lets them set a new password.':
+        'Schicke diesen Link an :name. Er funktioniert einmal, 7 Tage lang, um ein neues Passwort festzulegen.',
+    "You can't do that, or this link has expired or was already used.":
+        'Das darfst du nicht, oder dieser Link ist abgelaufen oder wurde schon benutzt.',
 } as const;

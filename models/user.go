@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"go.laravel.com/auth"
-	"go.laravel.com/auth/social"
 	"go.laravel.com/config"
 	"go.laravel.com/model"
 
@@ -23,15 +22,13 @@ const (
 )
 
 type User struct {
-	ID              int64            `json:"id"`
-	Name            string           `json:"name"`
-	Email           string           `json:"email"`
-	EmailVerifiedAt *time.Time       `json:"email_verified_at"`
-	Password        *string          `json:"-"`
-	RememberToken   *string          `json:"-"`
-	Provider        *social.Provider `json:"-"`
-	ProviderID      *string          `json:"-"`
-	Access          UserAccess       `json:"access"`
+	ID              int64      `json:"id"`
+	Name            string     `json:"name"`
+	Email           string     `json:"email"`
+	EmailVerifiedAt *time.Time `json:"email_verified_at"`
+	Password        *string    `json:"-"`
+	RememberToken   *string    `json:"-"`
+	Access          UserAccess `json:"access"`
 	// IsAdmin is the role the owner gave. Check it with the IsAdmin function, which includes owners.
 	IsAdmin bool `json:"-"`
 	// Locale is the language the user picked, or nil to follow the browser.
@@ -67,6 +64,7 @@ func CurrentUser(ctx context.Context) *User {
 }
 
 // IsOwner reports whether the user is one of ADMIN_EMAILS. Only owners choose the other admins.
+// Nobody can sign up with such an address: the owner:link command creates and verifies the account.
 func IsOwner(ctx context.Context, user *User) bool {
 	return user != nil && user.EmailVerifiedAt != nil && services.From(ctx).IsAdminEmail(user.Email)
 }
@@ -86,9 +84,23 @@ func OwnerLocale(ctx context.Context) string {
 
 func IsAdmin(ctx context.Context, user *User) bool {
 	return IsOwner(ctx, user) ||
-		(user != nil && user.IsAdmin && user.EmailVerifiedAt != nil && user.Access == AccessApproved)
+		(user != nil && user.IsAdmin && user.Access == AccessApproved)
 }
 
 func HasAccess(ctx context.Context, user *User) bool {
 	return user != nil && (user.Access == AccessApproved || IsAdmin(ctx, user))
+}
+
+// ResetPassword is allowed for admins, but only owners may do it for another admin or an owner.
+func ResetPassword(target *User) auth.Ability[User] {
+	return func(ctx context.Context, user *User) error {
+		if IsOwner(ctx, user) {
+			return nil
+		}
+		if !IsAdmin(ctx, user) || target.IsAdmin || services.From(ctx).IsAdminEmail(target.Email) {
+			return auth.DenyAsNotFound()
+		}
+
+		return nil
+	}
 }

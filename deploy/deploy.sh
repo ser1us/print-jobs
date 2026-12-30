@@ -11,7 +11,7 @@ env=.env.production
 
 [ -f "$env" ] || { echo "$env is missing."; exit 1; }
 missing=()
-for name in APP_KEY APP_URL SPOOLMAN_URL ADMIN_EMAILS GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET TS_AUTHKEY; do
+for name in APP_KEY APP_URL SPOOLMAN_URL ADMIN_EMAILS TS_AUTHKEY; do
     grep -qE "^$name=\"?[^\"[:space:]]" "$env" || missing+=("$name")
 done
 if [ ${#missing[@]} -gt 0 ]; then

@@ -1,4 +1,4 @@
-import { Form } from '@inertiajs/react';
+import { Form, Link } from '@inertiajs/react';
 import { Field, input, primaryButton } from '../components/ui';
 import { useT } from '../lang';
 import AppLayout from '../layouts/AppLayout';
@@ -15,9 +15,42 @@ export default function Login({ devLogin }: { devLogin: boolean }) {
                         {t('Upload a model, pick a filament and see roughly what it will cost.')}
                     </p>
                 </div>
-                <a href="/auth/google/redirect" className={primaryButton}>
-                    {t('Continue with Google')}
-                </a>
+                <Form action="/login" method="post" resetOnError={['password']} className="flex flex-col gap-4">
+                    {({ errors, processing }) => (
+                        <>
+                            <Field label={t('Email')} error={errors.email}>
+                                <input
+                                    name="email"
+                                    type="email"
+                                    autoComplete="username"
+                                    required
+                                    autoFocus
+                                    className={input}
+                                />
+                            </Field>
+                            <Field label={t('Password')} error={errors.password}>
+                                <input
+                                    name="password"
+                                    type="password"
+                                    autoComplete="current-password"
+                                    required
+                                    className={input}
+                                />
+                            </Field>
+                            <button disabled={processing} className={primaryButton}>
+                                {t('Log in')}
+                            </button>
+                        </>
+                    )}
+                </Form>
+                <p className="text-sm text-stone-600">
+                    {t('New here?')}{' '}
+                    <Link href="/register" className="text-teal-800 underline">
+                        {t('Create an account')}
+                    </Link>
+                    <br />
+                    {t('Forgot your password? Ask the person who prints for you to send you a new link.')}
+                </p>
                 {devLogin && (
                     <Form
                         action="/dev-login"
@@ -30,7 +63,7 @@ export default function Login({ devLogin }: { devLogin: boolean }) {
                                     <input name="email" type="email" required className={input} />
                                 </Field>
                                 <button disabled={processing} className={primaryButton}>
-                                    {t('Log in without Google')}
+                                    {t('Log in without a password')}
                                 </button>
                             </>
                         )}

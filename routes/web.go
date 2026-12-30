@@ -10,19 +10,23 @@ import (
 	"go.laravel.com/web"
 
 	"app/access"
+	"app/handlers/account"
 	"app/handlers/admins"
 	"app/handlers/devsessions"
+	"app/handlers/invitations"
 	"app/handlers/invites"
 	"app/handlers/locales"
 	"app/handlers/meshes"
+	"app/handlers/passwordlinks"
+	"app/handlers/passwords"
 	"app/handlers/people"
 	"app/handlers/printerchoices"
 	"app/handlers/printfiles"
 	"app/handlers/prints"
+	"app/handlers/registrations"
 	"app/handlers/reorders"
 	"app/handlers/reviews"
 	"app/handlers/sessions"
-	"app/handlers/sociallogin"
 	"app/handlers/statuses"
 	"app/handlers/submissions"
 	"app/handlers/waiting"
@@ -33,17 +37,30 @@ const maxUpload = 100 << 20
 func Web(route *routing.Router, cfg *config.Config) {
 	route.Middleware(auth.RedirectIfAuthenticated{}).Group(func(route *routing.Router) {
 		route.Get("/login", sessions.Create).Name("login")
-		route.Get("/auth/{provider}/redirect", sociallogin.Redirect)
-		route.Get("/auth/{provider}/callback", sociallogin.Callback)
+		route.Post("/login", sessions.Store)
+		route.Get("/register", registrations.Create)
+		route.Post("/register", registrations.Store).Middleware(middleware.ThrottlePerHour(10))
+		route.Middleware(middleware.ValidateSignature{}).Group(func(route *routing.Router) {
+			route.Get("/invitations/{invite}/{stamp}", invitations.Show).Name("invitations.show")
+			route.Post("/invitations/{invite}/{stamp}", invitations.Store)
+		})
 
 		if cfg.App.Env == config.Local {
 			route.Post("/dev-login", devsessions.Store)
 		}
 	})
 
+	route.Middleware(middleware.ValidateSignature{}).Group(func(route *routing.Router) {
+		route.Get("/passwords/{user}/{stamp}", passwords.Edit).Name("passwords.edit")
+		route.Post("/passwords/{user}/{stamp}", passwords.Update)
+	})
+
 	route.Middleware(auth.Authenticate{}).Group(func(route *routing.Router) {
 		route.Post("/logout", sessions.Destroy)
 		route.Get("/waiting", waiting.Show).Name("waiting")
+		route.Get("/account", account.Edit)
+		route.Put("/account", account.Update)
+		route.Put("/account/password", account.SetPassword)
 	})
 
 	route.Middleware(auth.Authenticate{}, access.Approved{}).Group(func(route *routing.Router) {
@@ -70,6 +87,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 	route.Middleware(auth.Authenticate{}, access.Admin{}).Group(func(route *routing.Router) {
 		route.Get("/people", people.Index)
 		route.Put("/people/{user}", people.Update)
+		route.Post("/people/{user}/password-link", passwordlinks.Store)
 		route.Post("/invites", invites.Store)
 		route.Delete("/invites/{invite}", invites.Destroy)
 	})

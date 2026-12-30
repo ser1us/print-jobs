@@ -2,10 +2,8 @@ package actions
 
 import (
 	"context"
-	"database/sql"
-	"errors"
-	"strings"
 
+	"go.laravel.com/hash"
 	"go.laravel.com/lang"
 	"go.laravel.com/model"
 
@@ -13,35 +11,43 @@ import (
 	"app/models"
 )
 
-// RegisterUser creates the account, approved right away when its address was invited.
+// RegisterUser creates an account that waits for approval, and tells the owner.
 func RegisterUser(ctx context.Context, user *models.User) error {
 	user.Access = models.AccessPending
-
-	invite, err := model.Query[models.Invite]().WhereEq("email", strings.ToLower(user.Email)).First(ctx)
-	if errors.Is(err, sql.ErrNoRows) {
-		if err := model.Create(ctx, user); err != nil {
-			return err
-		}
-		if !models.IsAdmin(ctx, user) {
-			jobs.DispatchNotifyAdmin(ctx, func(ctx context.Context) jobs.NotifyAdmin {
-				return jobs.NotifyAdmin{
-					Title:   lang.Get(ctx, "New sign-up"),
-					Message: lang.Get(ctx, ":name is waiting for approval.", "name", user.Name),
-					Path:    "/people",
-				}
-			})
-		}
-
-		return nil
-	}
-	if err != nil {
+	if err := model.Create(ctx, user); err != nil {
 		return err
 	}
+	if !models.IsAdmin(ctx, user) {
+		jobs.DispatchNotifyAdmin(ctx, func(ctx context.Context) jobs.NotifyAdmin {
+			return jobs.NotifyAdmin{
+				Title:   lang.Get(ctx, "New sign-up"),
+				Message: lang.Get(ctx, ":name is waiting for approval.", "name", user.Name),
+				Path:    "/people",
+			}
+		})
+	}
 
+	return nil
+}
+
+// AcceptInvite creates an approved account and uses up the invite.
+func AcceptInvite(ctx context.Context, invite *models.Invite, user *models.User) error {
+	user.Email = invite.Email
 	user.Access = models.AccessApproved
 	if err := model.Create(ctx, user); err != nil {
 		return err
 	}
 
-	return model.Delete(ctx, &invite)
+	return model.Delete(ctx, invite)
+}
+
+// SetPassword stores a new password, which also logs the user out everywhere.
+func SetPassword(ctx context.Context, user *models.User, password string) error {
+	hashed, err := hash.Make(ctx, password)
+	if err != nil {
+		return err
+	}
+	user.Password = &hashed
+
+	return model.Save(ctx, user)
 }

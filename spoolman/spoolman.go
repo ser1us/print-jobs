@@ -4,6 +4,7 @@ package spoolman
 import (
 	"cmp"
 	"context"
+	"encoding/json"
 	"errors"
 	"slices"
 	"strings"
@@ -24,16 +25,18 @@ func NewClient(url string) *Client {
 
 // Filament is one kind of filament, with its stock added up over every spool.
 type Filament struct {
-	ID         int64    `json:"id"`
-	Name       string   `json:"name"`
-	Vendor     string   `json:"vendor"`
-	Material   string   `json:"material"`
-	Colors     []string `json:"colors"`
-	Remaining  float64  `json:"remaining"`
-	Spools     int      `json:"-"`
-	Locations  []string `json:"-"`
-	Density    float64  `json:"-"`
-	PricePerKg float64  `json:"-"`
+	ID        int64    `json:"id"`
+	Name      string   `json:"name"`
+	Vendor    string   `json:"vendor"`
+	Material  string   `json:"material"`
+	Colors    []string `json:"colors"`
+	Remaining float64  `json:"remaining"`
+	Spools    int      `json:"-"`
+	Locations []string `json:"-"`
+	// ActiveTrays are the printer trays that OpenSpoolman says it's in, as SERIAL_AMS_TRAY.
+	ActiveTrays []string `json:"-"`
+	Density     float64  `json:"-"`
+	PricePerKg  float64  `json:"-"`
 }
 
 type spool struct {
@@ -41,7 +44,11 @@ type spool struct {
 	Remaining *float64 `json:"remaining_weight"`
 	Archived  bool     `json:"archived"`
 	Location  *string  `json:"location"`
-	Filament  struct {
+	Extra     struct {
+		// ActiveTray is JSON inside of a string, like every extra field of Spoolman.
+		ActiveTray string `json:"active_tray"`
+	} `json:"extra"`
+	Filament struct {
 		ID     int64   `json:"id"`
 		Name   *string `json:"name"`
 		Vendor *struct {
@@ -81,6 +88,9 @@ func (c *Client) Filaments(ctx context.Context) ([]Filament, error) {
 		if location := value(s.Location); location != "" && !slices.Contains(filament.Locations, location) {
 			filament.Locations = append(filament.Locations, location)
 		}
+		if tray := s.activeTray(); tray != "" {
+			filament.ActiveTrays = append(filament.ActiveTrays, tray)
+		}
 		filament.PricePerKg = max(filament.PricePerKg, s.pricePerKg())
 	}
 
@@ -118,6 +128,15 @@ func (s spool) describe() *Filament {
 	}
 
 	return filament
+}
+
+func (s spool) activeTray() string {
+	var tray string
+	if json.Unmarshal([]byte(s.Extra.ActiveTray), &tray) != nil {
+		return ""
+	}
+
+	return tray
 }
 
 func (s spool) pricePerKg() float64 {

@@ -3,11 +3,14 @@ package prints
 import (
 	"context"
 	"log/slog"
+	"slices"
+	"strings"
 
 	"go.laravel.com/model"
 
 	"app/models"
 	"app/services"
+	"app/spoolman"
 )
 
 type filamentStock struct {
@@ -31,10 +34,15 @@ func stock(ctx context.Context) (map[int64]filamentStock, error) {
 		return nil, err
 	}
 
+	printers, err := models.Printers(ctx)
+	if err != nil {
+		return nil, err
+	}
+
 	stock := make(map[int64]filamentStock, len(filaments))
 	for _, filament := range filaments {
 		stock[filament.ID] = filamentStock{
-			Remaining: filament.Remaining, Queued: queued[filament.ID], Spools: filament.Spools, Locations: filament.Locations,
+			Remaining: filament.Remaining, Queued: queued[filament.ID], Spools: filament.Spools, Locations: locations(filament, printers),
 		}
 	}
 	for id, grams := range queued {
@@ -44,6 +52,27 @@ func stock(ctx context.Context) (map[int64]filamentStock, error) {
 	}
 
 	return stock, nil
+}
+
+// locations returns where a filament is. OpenSpoolman keeps the active tray up to date but not
+// always the location, so for a printer with a serial number only the tray counts.
+func locations(filament spoolman.Filament, printers []models.Printer) []string {
+	places := slices.Clone(filament.Locations)
+	for _, printer := range printers {
+		if printer.Serial == "" {
+			continue
+		}
+		places = slices.DeleteFunc(places, func(place string) bool {
+			return strings.HasPrefix(strings.ToLower(place)+" ", strings.ToLower(printer.Name)+" ")
+		})
+		if slices.ContainsFunc(filament.ActiveTrays, func(tray string) bool {
+			return strings.HasPrefix(strings.ToLower(tray), strings.ToLower(printer.Serial)+"_")
+		}) {
+			places = append(places, printer.Name)
+		}
+	}
+
+	return places
 }
 
 // queuedGrams adds up, by filament ID, what the prints that aren't finished yet need.

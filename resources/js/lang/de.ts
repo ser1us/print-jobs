@@ -316,4 +316,7 @@ export const de = {
     Addresses: 'Adressen',
     'Pick one of them when you submit a print.': 'Du kannst eine davon wählen, wenn du einen Druck einreichst.',
     'Changing it logs out your other devices.': 'Wenn du es änderst, werden deine anderen Geräte abgemeldet.',
+    'Serial number (optional)': 'Seriennummer (optional)',
+    'Only for printers that OpenSpoolman watches. The board then shows which spool is loaded.':
+        'Nur für Drucker, die OpenSpoolman überwacht. Das Board zeigt dann, welche Spule eingelegt ist.',
 } as const;

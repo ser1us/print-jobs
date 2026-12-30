@@ -3,7 +3,9 @@ import { useEffect, useRef, useState, type SubmitEvent } from 'react';
 import { Field, input, primaryButton } from '../components/ui';
 import { useT } from '../lang';
 import AppLayout from '../layouts/AppLayout';
-import type { Printer } from '../types/print';
+import type { Printer as PublicPrinter } from '../types/print';
+
+type Printer = PublicPrinter & { serial: string };
 
 const smallButton =
     'cursor-pointer rounded-md border border-stone-300 bg-white px-2.5 py-1 text-xs font-medium hover:bg-stone-100';
@@ -83,6 +85,7 @@ function PrinterDialog({ printer, onClose }: { printer?: Printer; onClose: () =>
         depth: String(printer?.depth ?? ''),
         height: String(printer?.height ?? ''),
         colors: String(printer?.colors ?? 1),
+        serial: printer?.serial ?? '',
     });
 
     useEffect(() => dialog.current?.showModal(), []);
@@ -143,6 +146,21 @@ function PrinterDialog({ printer, onClose }: { printer?: Printer; onClose: () =>
                 <Field label={t('Filaments in one print')} error={errors.colors}>
                     {number('colors', 64, 1)}
                 </Field>
+                <div className="flex flex-col gap-1">
+                    <Field label={t('Serial number (optional)')} error={errors.serial}>
+                        <input
+                            name="serial"
+                            maxLength={100}
+                            autoComplete="off"
+                            value={data.serial}
+                            onChange={(event) => setData('serial', event.target.value)}
+                            className={input}
+                        />
+                    </Field>
+                    <p className="text-xs text-stone-600">
+                        {t('Only for printers that OpenSpoolman watches. The board then shows which spool is loaded.')}
+                    </p>
+                </div>
                 <div className="flex justify-end gap-3">
                     <button type="button" onClick={() => dialog.current?.close()} className={smallButton}>
                         {t('Cancel')}

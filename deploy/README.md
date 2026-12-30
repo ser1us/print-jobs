@@ -1,42 +1,76 @@
-# Running Print Jobs on the NAS
+# Running Print Jobs with Docker Compose
 
-The app runs in Docker. Tailscale Funnel gives it a public https address, so no port has to be opened on the router.
+The image works on Intel, AMD (amd64) and 64-bit ARM (arm64), and Docker picks the right one by itself. Tailscale
+Funnel gives the app a public https address, so no port has to be opened on the router.
 
-## Before the first time
+You need two files in one folder: [compose.yaml](compose.yaml) as it is, and `.env` with your settings.
 
-1. **Tailscale** ([admin console](https://login.tailscale.com/admin))
-   - DNS: MagicDNS and HTTPS certificates are on.
-   - Access controls: Funnel is in the policy ("Add Funnel to policy").
-   - Settings, Keys: create an auth key and put it in `TS_AUTHKEY` in `.env.production`.
-2. **NAS**
-   - Install Docker from the App Center.
-   - Control Panel, Terminal: turn on SSH.
+## 1. Prepare Tailscale
 
-## Install and update
+In the [admin console](https://login.tailscale.com/admin):
 
-Run this on the computer, not on the NAS. It does both:
+- DNS: turn on MagicDNS and HTTPS certificates. The name of your tailnet is here too, like `example.ts.net`.
+- Access controls: add Funnel to the policy ("Add Funnel to policy").
+- Settings, Keys: create an auth key.
 
-    ./deploy/deploy.sh user@nas-address
+## 2. Write the settings
 
-The first time, it ends with a link to set the owner's password. The link works once, for 7 days.
+Copy [env.example](env.example) to a file named `.env` and fill it in. These are required: `APP_KEY`, `APP_URL`,
+`TS_AUTHKEY`, `ADMIN_EMAILS` and `SPOOLMAN_URL`.
 
-Set `NAS_PORT` for another SSH port, and `NAS_DIR` for another folder than `/volume1/docker/print-jobs`.
+Keep `.env` private, and keep the same `APP_KEY` for good.
 
-After the first install, open the `print-jobs` machine in the Tailscale console and choose "Disable key expiry".
-Otherwise the address stops working after some months.
+## 3. Start it
 
-## On the NAS
+### On a UGREEN NAS
 
-Everything is in `/volume1/docker/print-jobs`. `data` holds the database and uploads, so include it in the NAS backup.
-Each update first copies the database to `backups` and keeps the ten newest copies.
+1. Install Docker from the App Center.
+2. Create the folder `docker/print-jobs` in the Files app and put `.env` in it.
+3. In the Docker app, choose Project, Create. Name it `print-jobs` and choose that folder as the storage path.
+4. Paste the contents of `compose.yaml` and start the project.
+
+### In a terminal
+
+    mkdir -p /volume1/docker/print-jobs && cd /volume1/docker/print-jobs
+    curl -fLO https://raw.githubusercontent.com/ser1us/print-jobs/main/deploy/compose.yaml
+    # put .env here
+    sudo docker compose up -d
+
+`setup` and `migrate` stop after a few seconds. That's normal: they only prepare the start.
+
+## 4. Set the owner's password
+
+Open the log of the `migrate` container, in the Docker app or with:
+
+    sudo docker compose logs migrate
+
+It has a link for each address in `ADMIN_EMAILS` that has no password yet. The link works once, for 7 days.
+Restarting the project makes a new one.
+
+The public address can take a few minutes to work the first time. When it does, open the `print-jobs` machine in the
+Tailscale console and choose "Disable key expiry". Otherwise the address stops working after some months.
+
+## Update
+
+This keeps a copy of the data, because an update can change the database:
 
     cd /volume1/docker/print-jobs
-    sudo docker compose ps
-    sudo docker compose logs --tail 50 app
-    sudo docker compose logs --tail 50 tailscale
+    sudo docker compose pull
+    sudo docker compose down
+    sudo cp -a data "data-$(date +%F-%H%M%S)"
+    sudo docker compose up -d
 
-To get a new link for a forgotten owner password:
+Delete old copies yourself when you no longer need them.
 
-    sudo docker compose exec app /app/print-jobs owner:link --reset
+## Good to know
 
-People who forget theirs get a link from an admin, on the People page.
+- `data` holds the database and the uploads, so include it in the NAS backup.
+- If something doesn't work: `sudo docker compose ps` and `sudo docker compose logs --tail 50 app tailscale`.
+- A new link for a forgotten owner password: `sudo docker compose exec app /app/print-jobs owner:link --reset`
+- Other people who forget theirs get a link from an admin, on the People page.
+
+## Installing from another computer
+
+Instead of steps 3 and 4, `./deploy/deploy.sh user@nas-address` does everything over SSH, and running it again updates
+the app. It reads the settings from `.env.production` in the project folder. Set `NAS_PORT` for another SSH port, and
+`NAS_DIR` for another folder than `/volume1/docker/print-jobs`.

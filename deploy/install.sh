@@ -4,11 +4,9 @@ set -eu
 upload=$(cd "$(dirname "$0")" && pwd)
 target=$1
 
-mkdir -p "$target/data/app" "$target/data/framework" "$target/data/logs" "$target/tailscale" "$target/tailscale-state" "$target/backups"
+mkdir -p "$target/data" "$target/tailscale-state" "$target/backups"
 cp "$upload/compose.yaml" "$target/compose.yaml"
-cp "$upload/funnel.json" "$target/tailscale/funnel.json"
 cp "$upload/env" "$target/.env"
-chown 1000:1000 "$target/.env" "$target/data" "$target/data/app" "$target/data/framework" "$target/data/logs"
 chmod 600 "$target/.env"
 chmod 700 "$target/data" "$target/backups" "$target/tailscale-state"
 
@@ -18,7 +16,7 @@ docker compose pull
 
 if [ -f data/database.sqlite ]; then
     echo "Backing up the database..."
-    docker compose stop app worker
+    docker compose down
     backup="backups/$(date +%Y-%m-%d-%H%M%S)"
     mkdir "$backup"
     cp -p data/database.sqlite* "$backup/"
@@ -28,9 +26,9 @@ fi
 
 echo "Starting..."
 if ! docker compose up -d --remove-orphans; then
-    docker compose logs --tail 30 migrate app
+    docker compose logs --tail 30 setup migrate app
     exit 1
 fi
 docker compose ps
 echo
-docker compose exec -T app /app/print-jobs owner:link
+docker compose logs --no-log-prefix migrate

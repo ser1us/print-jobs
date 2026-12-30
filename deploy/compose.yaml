@@ -1,9 +1,21 @@
+# Runs Print Jobs with its own public https address. The settings are in the .env file next to this one.
 name: print-jobs
 
 x-app: &app
-    image: ghcr.io/ser1us/print-jobs:latest
+    image: ghcr.io/ser1us/print-jobs:latest # for amd64 and arm64
+    env_file: .env
+    environment:
+        APP_ENV: production
+        APP_DEBUG: 'false'
+        SERVER_HOST: 0.0.0.0
+        SERVER_PORT: '8000'
+        LOG_CHANNEL: stderr
+        DATABASE_URL: sqlite:storage/database.sqlite
+        SESSION_DRIVER: database
+        CACHE_STORE: database
+        QUEUE_CONNECTION: database
+        FILESYSTEM_DISK: local
     volumes:
-        - ./.env:/app/.env:ro
         - ./data:/app/storage
     read_only: true
     tmpfs:
@@ -15,26 +27,35 @@ x-app: &app
         options: { max-size: 10m, max-file: '3' }
 
 services:
+    # Runs once per start: creates the data folder and gives it to the app's user.
+    setup:
+        <<: *app
+        user: root
+        cap_add: [CHOWN, DAC_OVERRIDE]
+        entrypoint: ['/bin/sh', '-ec']
+        command: ['cd /app/storage && mkdir -p app framework logs && chown -R 1000:1000 .']
+        restart: 'no'
+
+    # Runs once per start: updates the database, and prints a link while the owner has no password.
     migrate:
         <<: *app
-        command: ['migrate', '--force']
+        entrypoint: ['/bin/sh', '-ec']
+        command: ['/app/print-jobs migrate --force && /app/print-jobs owner:link']
         restart: 'no'
+        depends_on:
+            setup: { condition: service_completed_successfully }
 
     app:
         <<: *app
-        environment:
-            SERVER_HOST: 0.0.0.0
-            SERVER_PORT: '8000'
         restart: unless-stopped
         stop_grace_period: 30s
         depends_on:
             migrate: { condition: service_completed_successfully }
         healthcheck:
             test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:8000/up']
-            interval: 30s
+            interval: 10s
             timeout: 5s
-            start_period: 20s
-            start_interval: 1s
+            retries: 6
 
     worker:
         <<: *app
@@ -53,8 +74,14 @@ services:
             TS_AUTH_ONCE: 'true'
             TS_STATE_DIR: /var/lib/tailscale
             TS_SERVE_CONFIG: /config/funnel.json
+            FUNNEL: >-
+                {"TCP": {"443": {"HTTPS": true}},
+                "Web": {"$${TS_CERT_DOMAIN}:443": {"Handlers": {"/": {"Proxy": "http://app:8000"}}}},
+                "AllowFunnel": {"$${TS_CERT_DOMAIN}:443": true}}
+        entrypoint: ['/bin/sh', '-ec']
+        command:
+            ['mkdir -p /config && printf "%s" "$$FUNNEL" > /config/funnel.json && exec /usr/local/bin/containerboot']
         volumes:
-            - ./tailscale:/config:ro
             - ./tailscale-state:/var/lib/tailscale
         restart: unless-stopped
         depends_on:

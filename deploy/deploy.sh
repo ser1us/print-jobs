@@ -28,7 +28,6 @@ echo "Uploading the settings..."
 upload=$("${ssh[@]}" 'umask 077; mktemp -d "$HOME/print-jobs-upload.XXXXXX"')
 send() { "${ssh[@]}" "cat > '$upload/$1'"; }
 send compose.yaml < deploy/compose.yaml
-send funnel.json < deploy/tailscale/funnel.json
 send install.sh < deploy/install.sh
 send env < "$env"
 

@@ -16,7 +16,143 @@ Built with [Laravel for Go](https://laravel.com/go), React and SQLite.
 
 All settings are in `.env`, which is never committed. With `APP_ENV=local` you can log in without a password.
 
-## Running it
+## Running it with Docker Compose
 
-Every push to `main` publishes an image for amd64 and arm64. [deploy/README.md](deploy/README.md) explains how to run
-it with Docker Compose and a public address.
+The image works on amd64 and arm64, so also on a NAS with an ARM chip. Put these two files in one folder, for example
+`/volume1/docker/print-jobs`.
+
+`compose.yaml`, which needs no changes:
+
+```yaml
+# Runs Print Jobs with its own public https address. The settings are in the .env file next to this one.
+name: print-jobs
+
+x-app: &app
+    image: ghcr.io/ser1us/print-jobs:latest # for amd64 and arm64
+    env_file: .env
+    environment:
+        APP_ENV: production
+        APP_DEBUG: 'false'
+        SERVER_HOST: 0.0.0.0
+        SERVER_PORT: '8000'
+        LOG_CHANNEL: stderr
+        DATABASE_URL: sqlite:storage/database.sqlite
+        SESSION_DRIVER: database
+        CACHE_STORE: database
+        QUEUE_CONNECTION: database
+        FILESYSTEM_DISK: local
+    volumes:
+        - ./data:/app/storage
+    read_only: true
+    tmpfs:
+        - /tmp
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    logging: &logging
+        driver: json-file
+        options: { max-size: 10m, max-file: '3' }
+
+services:
+    # Runs once per start: creates the data folder and gives it to the app's user.
+    setup:
+        <<: *app
+        user: root
+        cap_add: [CHOWN, DAC_OVERRIDE]
+        entrypoint: ['/bin/sh', '-ec']
+        command: ['cd /app/storage && mkdir -p app framework logs && chown -R 1000:1000 .']
+        restart: 'no'
+
+    # Runs once per start: updates the database, and prints a link while the owner has no password.
+    migrate:
+        <<: *app
+        entrypoint: ['/bin/sh', '-ec']
+        command: ['/app/print-jobs migrate --force && /app/print-jobs owner:link']
+        restart: 'no'
+        depends_on:
+            setup: { condition: service_completed_successfully }
+
+    app:
+        <<: *app
+        restart: unless-stopped
+        stop_grace_period: 30s
+        depends_on:
+            migrate: { condition: service_completed_successfully }
+        healthcheck:
+            test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:8000/up']
+            interval: 10s
+            timeout: 5s
+            retries: 6
+
+    worker:
+        <<: *app
+        command: ['queue:work']
+        restart: unless-stopped
+        stop_grace_period: 30s
+        depends_on:
+            migrate: { condition: service_completed_successfully }
+
+    # Gives the app its public https address. No port is opened on the NAS or the router.
+    tailscale:
+        image: docker.io/tailscale/tailscale:stable
+        hostname: print-jobs
+        environment:
+            TS_AUTHKEY: ${TS_AUTHKEY:-}
+            TS_AUTH_ONCE: 'true'
+            TS_STATE_DIR: /var/lib/tailscale
+            TS_SERVE_CONFIG: /config/funnel.json
+            FUNNEL: >-
+                {"TCP": {"443": {"HTTPS": true}},
+                "Web": {"$${TS_CERT_DOMAIN}:443": {"Handlers": {"/": {"Proxy": "http://app:8000"}}}},
+                "AllowFunnel": {"$${TS_CERT_DOMAIN}:443": true}}
+        entrypoint: ['/bin/sh', '-ec']
+        command:
+            ['mkdir -p /config && printf "%s" "$$FUNNEL" > /config/funnel.json && exec /usr/local/bin/containerboot']
+        volumes:
+            - ./tailscale-state:/var/lib/tailscale
+        restart: unless-stopped
+        depends_on:
+            app: { condition: service_healthy }
+        logging: *logging
+```
+
+`.env`, with your own settings:
+
+```ini
+APP_NAME="Print Jobs"
+# Create it once and keep it:  docker run --rm ghcr.io/ser1us/print-jobs:latest key:generate --show
+APP_KEY=
+# "print-jobs" followed by the name of your tailnet, from the DNS page of the Tailscale console.
+APP_URL=https://print-jobs.example.ts.net
+# From https://login.tailscale.com/admin/settings/keys, only used for the first start.
+TS_AUTHKEY=
+
+# The owner's email address, or several with commas in between.
+ADMIN_EMAILS=
+# The address of Spoolman, as the NAS reaches it. If it runs on the NAS too, use the address of the NAS, not localhost.
+SPOOLMAN_URL=http://192.168.1.10:7912
+
+TWINT_PHONE=
+# For a Swiss QR-bill. Leave the IBAN empty for TWINT only.
+PAYMENT_IBAN=
+PAYMENT_NAME=
+PAYMENT_STREET=
+PAYMENT_HOUSE_NUMBER=
+PAYMENT_ZIP=
+PAYMENT_CITY=
+
+ELECTRICITY_CHF_PER_KWH=0.30
+PRINTER_WATTS=100
+PRINT_GRAMS_PER_HOUR=20
+DEFAULT_FILAMENT_CHF_PER_KG=15
+
+# The webhook of a Home Assistant automation that notifies you. Leave empty for no notifications.
+HOME_ASSISTANT_WEBHOOK_URL=
+```
+
+Then start it, and open the link in the log to set the owner's password:
+
+    docker compose up -d
+    docker compose logs migrate
+
+[deploy/README.md](deploy/README.md) explains how to prepare Tailscale for the public address, the steps on a UGREEN
+NAS, updates and backups. Both files are also in [deploy](deploy).

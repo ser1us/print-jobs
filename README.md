@@ -14,6 +14,11 @@ a file there, "in blue, please", and nobody knowing what it costs or when it's d
 upload their model, pick a colour and see the material cost, and I have a single board that shows what to print next
 and who still has to pay.
 
+## AI and no guarantee
+
+The initial skeleton of this project was made using AI. It comes as it is, without any guarantee, so use it at your own
+risk.
+
 ## Ideas and contributions
 
 Got an idea? Open it in the [Discussions](https://github.com/ser1us/print-jobs/discussions). I'm not accepting pull

@@ -7,6 +7,18 @@ QR-bill. In English and German.
 
 Built with [Laravel for Go](https://laravel.com/go), React and SQLite.
 
+## Why this exists
+
+I have 3D printers, so everyone I know has something for me to print. I got fed up with all the requests: a link here,
+a file there, "in blue, please", and nobody knowing what it costs or when it's done. Now I send people one link. They
+upload their model, pick a colour and see the material cost, and I have a single board that shows what to print next
+and who still has to pay.
+
+## Ideas and contributions
+
+Got an idea? Open it in the [Discussions](https://github.com/ser1us/print-jobs/discussions). I'm not accepting pull
+requests for now, so they are turned off. The code is under the MIT license, so feel free to fork it.
+
 ## Development
 
     cp .env.example .env

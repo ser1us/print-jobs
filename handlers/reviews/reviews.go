@@ -1,8 +1,6 @@
 package reviews
 
 import (
-	"math"
-
 	"go.laravel.com/auth"
 	"go.laravel.com/date"
 	"go.laravel.com/inertia"
@@ -19,14 +17,19 @@ import (
 type UpdateReview struct {
 	Status models.PrintStatus `json:"status"`
 	Price  *float64           `json:"price"`
-	Paid   bool               `json:"paid"`
-	Reason *string            `json:"reason"`
+	// Delivery is added to the price.
+	Delivery     *float64 `json:"delivery"`
+	Paid         bool     `json:"paid"`
+	TrackingCode *string  `json:"tracking_code"`
+	Reason       *string  `json:"reason"`
 }
 
 func (f *UpdateReview) Rules() validation.Rules {
 	return validation.For(f,
 		rule.Field(&f.Status, rule.Required, rule.In(models.ReviewStatuses...)),
 		rule.Field(&f.Price, rule.Min(0), rule.Max(10000)),
+		rule.Field(&f.Delivery, rule.Min(0), rule.Max(1000)),
+		rule.Field(&f.TrackingCode, rule.Regex(`^[A-Za-z0-9. ]{8,40}$`)),
 		rule.Field(&f.Reason, rule.Max(1000)),
 	)
 }
@@ -50,9 +53,13 @@ func Update(r *web.Request) *web.Response {
 
 	before := print.Status
 	print.MoveTo(form.Status, form.Reason)
-	print.PriceRappen = nil
+	print.PriceRappen, print.DeliveryRappen = nil, nil
 	if form.Price != nil {
-		print.PriceRappen = new(int64(math.Round(*form.Price * 100)))
+		print.SetPrice(*form.Price, form.Delivery)
+	}
+	print.TrackingCode = nil
+	if form.TrackingCode != nil {
+		print.Track(*form.TrackingCode)
 	}
 	switch {
 	case !form.Paid:

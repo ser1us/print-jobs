@@ -113,8 +113,14 @@ func board(r *web.Request, user *models.User) *web.Response {
 		return web.Fail(err)
 	}
 
+	fees, err := models.DeliveryFees(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+
 	return inertia.Render("Prints/Board", inertia.Props{
-		"prints": prints, "drafts": drafts, "printers": printers, "unread": unread, "debts": debts, "paid": summary, "stock": inertia.Defer(stock),
+		"deliveryFees": fees,
+		"prints":       prints, "drafts": drafts, "printers": printers, "unread": unread, "debts": debts, "paid": summary, "stock": inertia.Defer(stock),
 	})
 }
 
@@ -171,11 +177,16 @@ func Show(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	fees, err := models.DeliveryFees(r)
+	if err != nil {
+		return web.Fail(err)
+	}
 	props := inertia.Props{
-		"print":      print,
-		"filaments":  nil,
-		"twintPhone": services.From(r).TwintPhone,
-		"printers":   printers,
+		"print":        print,
+		"deliveryFees": fees,
+		"filaments":    nil,
+		"twintPhone":   services.From(r).TwintPhone,
+		"printers":     printers,
 	}
 	if print.AwaitsPayment() {
 		props["bankAccount"] = services.From(r).BankAccount

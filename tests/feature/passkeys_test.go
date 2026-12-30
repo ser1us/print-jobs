@@ -165,12 +165,16 @@ func TestPasskeysThatDontMatchAreRefused(t *testing.T) {
 	}
 }
 
-func TestPeopleOnlyRemoveTheirOwnPasskeys(t *testing.T) {
+func TestPeopleOnlyChangeTheirOwnPasskeys(t *testing.T) {
 	client := tests.New(t, withAddress)
 	user, other, phone := client.Create(factories.User), client.Create(factories.User), newDevice(t)
 	addPasskey(t, client.ActingAs(&user), phone).AssertValid()
 
 	client.ActingAs(&other).Delete("/account/passkeys/1").AssertNotFound()
+	client.ActingAs(&other).Put("/account/passkeys/1", url.Values{"name": {"Mine"}}).AssertNotFound()
+	client.ActingAs(&user).Put("/account/passkeys/1", url.Values{"name": {""}}).AssertInvalid("name")
+	client.ActingAs(&user).Put("/account/passkeys/1", url.Values{"name": {"Password manager"}}).AssertValid()
+	client.ActingAs(&user).Get("/account").AssertProp("passkeys.0.name", "Password manager")
 	client.AssertDatabaseCount("passkeys", 1)
 	client.ActingAs(&user).Delete("/account/passkeys/1")
 	client.AssertDatabaseCount("passkeys", 0)

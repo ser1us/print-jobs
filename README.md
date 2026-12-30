@@ -27,6 +27,7 @@ and who still has to pay.
 
 - A board with drag and drop, from review to picked up or sent.
 - The final price is yours to set, and customers see it before anything is printed.
+- Delivery fees by weight, and Swiss Post tracking for prints that are sent.
 - See if there is enough filament for everything in the queue, with a link to search for more in a shop.
 - A printer is suggested by size and number of colours. Add your own printers on the Printers page.
 - Comments on each print, so questions don't get lost in a chat, and a list of the ones you haven't read.

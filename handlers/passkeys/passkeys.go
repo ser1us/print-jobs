@@ -53,6 +53,35 @@ func Store(r *web.Request) *web.Response {
 	return web.Back()
 }
 
+type Rename struct {
+	Name string `json:"name"`
+}
+
+func (f *Rename) Rules() validation.Rules {
+	return validation.For(f, rule.Field(&f.Name, rule.Required, rule.Max(50)))
+}
+
+func Update(r *web.Request) *web.Response {
+	passkey, err := model.FromRoute[models.Passkey](r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if passkey.UserID != models.CurrentUser(r).ID {
+		return web.Abort(http.StatusNotFound)
+	}
+	form, err := r.Validate[Rename]()
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	passkey.Name = form.Name
+	if err := model.Save(r, &passkey); err != nil {
+		return web.Fail(err)
+	}
+
+	return web.Back()
+}
+
 func Destroy(r *web.Request) *web.Response {
 	passkey, err := model.FromRoute[models.Passkey](r)
 	if err != nil {

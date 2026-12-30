@@ -2,6 +2,8 @@ package models
 
 import (
 	"context"
+	"math"
+	"strings"
 	"time"
 
 	"go.laravel.com/auth"
@@ -52,16 +54,20 @@ type Print struct {
 	Filaments      *db.JSON[[]PrintFilament] `json:"filaments"`
 	PrinterID      *int64                    `json:"printer_id"`
 	EstimateRappen *int64                    `json:"estimate_rappen"`
-	PriceRappen    *int64                    `json:"price_rappen"`
-	DeclineReason  *string                   `json:"decline_reason"`
+	// PriceRappen is all that the customer pays, with the delivery.
+	PriceRappen    *int64  `json:"price_rappen"`
+	DeliveryRappen *int64  `json:"delivery_rappen"`
+	DeclineReason  *string `json:"decline_reason"`
 	// DeliveryAddress is nil when the customer picks the print up.
-	DeliveryAddress   *db.JSON[PrintAddress] `json:"delivery_address"`
-	BillingAddress    *db.JSON[PrintAddress] `json:"billing_address"`
-	SubmittedAt       *time.Time             `json:"submitted_at"`
-	PaidAt            *time.Time             `json:"paid_at"`
-	PaymentRemindedAt *time.Time             `json:"-"`
-	CreatedAt         time.Time              `json:"created_at"`
-	UpdatedAt         time.Time              `json:"updated_at"`
+	DeliveryAddress *db.JSON[PrintAddress] `json:"delivery_address"`
+	BillingAddress  *db.JSON[PrintAddress] `json:"billing_address"`
+	// TrackingCode is Swiss Post's number of the parcel.
+	TrackingCode      *string    `json:"tracking_code"`
+	SubmittedAt       *time.Time `json:"submitted_at"`
+	PaidAt            *time.Time `json:"paid_at"`
+	PaymentRemindedAt *time.Time `json:"-"`
+	CreatedAt         time.Time  `json:"created_at"`
+	UpdatedAt         time.Time  `json:"updated_at"`
 
 	User          *User     `json:"user,omitzero" model:"belongs_to"`
 	Comments      []Comment `json:"-" model:"has_many"`
@@ -103,6 +109,25 @@ func (p *Print) MoveTo(status PrintStatus, reason *string) {
 	p.DeclineReason = nil
 	if status == PrintDeclined {
 		p.DeclineReason = reason
+	}
+}
+
+// SetPrice takes the price of the print and of its delivery in francs. Prints that are picked up
+// have no delivery to pay.
+func (p *Print) SetPrice(price float64, delivery *float64) {
+	p.PriceRappen = new(int64(math.Round(price * 100)))
+	p.DeliveryRappen = nil
+	if delivery != nil && p.DeliveryAddress != nil {
+		p.DeliveryRappen = new(int64(math.Round(*delivery * 100)))
+		*p.PriceRappen += *p.DeliveryRappen
+	}
+}
+
+// Track takes a tracking number as it's printed on the label, like 99.00.123456.12345678.
+func (p *Print) Track(code string) {
+	p.TrackingCode = nil
+	if code = strings.NewReplacer(".", "", " ", "").Replace(code); code != "" && p.DeliveryAddress != nil {
+		p.TrackingCode = &code
 	}
 }
 

@@ -88,3 +88,5 @@ the app. It reads the settings from `.env.production` in the project folder. Set
 `NAS_DIR` for another folder than `/volume1/docker/print-jobs`.
 - If a spool's location in Spoolman starts with the name of a printer, like `Snapmaker U1 T2`, the board shows that its
   filament is loaded there. The names have to match those on the Printers page.
+- With OpenSpoolman, also enter the printer's serial number on the Printers page. The board then uses the active tray for
+  that printer, and ignores its locations in Spoolman.

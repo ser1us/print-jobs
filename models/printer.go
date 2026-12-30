@@ -17,7 +17,9 @@ type Printer struct {
 	Depth  float64 `json:"depth"`
 	Height float64 `json:"height"`
 	// Colors is how many filaments one print can use.
-	Colors    int       `json:"colors"`
+	Colors int `json:"colors"`
+	// Serial matches the printer to Spoolman's active_tray field. Customers get to see printers, but not this.
+	Serial    string    `json:"-"`
 	CreatedAt time.Time `json:"-"`
 	UpdatedAt time.Time `json:"-"`
 }

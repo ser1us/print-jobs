@@ -25,4 +25,5 @@ var All = []db.Migration{
 	{Name: "2026_12_30_120000_create_printers_table", Run: createPrintersTable},
 	{Name: "2026_12_30_120100_create_comment_reads_table", Run: createCommentReadsTable},
 	{Name: "2026_12_30_120200_add_payment_reminded_at_to_prints_table", Run: addPaymentRemindedAtToPrintsTable},
+	{Name: "2026_12_30_130000_add_serial_to_printers_table", Run: addSerialToPrintersTable},
 }

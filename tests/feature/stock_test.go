@@ -43,6 +43,29 @@ func TestTheBoardAddsUpWhatTheQueueNeeds(t *testing.T) {
 		AssertProp("stock.9.queued", 0)
 }
 
+func TestTheActiveTrayCountsMoreThanAnOldLocation(t *testing.T) {
+	client := tests.New(t)
+	spool := func(id int, location, tray string) map[string]any {
+		return map[string]any{
+			"id": id, "location": location, "remaining_weight": 500, "extra": map[string]any{"active_tray": tray},
+			"filament": map[string]any{"id": id, "name": "Red", "material": "PLA"},
+		}
+	}
+	httpclienttest.New(client).Respond("spoolman.test/*", httpclienttest.JSON([]any{
+		spool(7, "Mini A255", `""`), spool(8, "", `"SERIAL1_255_254"`), spool(9, "Large T2", `""`),
+	}))
+	client.Create(factories.Printer, func(printer *models.Printer) { printer.Name, printer.Serial = "Mini", "SERIAL1" })
+	client.Create(factories.Printer, func(printer *models.Printer) { printer.Name = "Large" })
+	boss := admin(client)
+
+	client.ActingAs(&boss).Get("/").LoadDeferredProps().
+		AssertProp("stock.7.locations", []any{}).
+		AssertProp("stock.8.locations", []any{"Mini"}).
+		AssertProp("stock.9.locations", []any{"Large T2"}).
+		AssertPropMissing("printers.0.serial")
+	client.ActingAs(&boss).Get("/printers").AssertProp("printers.0.serial", "SERIAL1")
+}
+
 func TestCustomersCanOrderMoreThanIsInStock(t *testing.T) {
 	client := tests.New(t)
 	fakeSpoolman(client)

@@ -1,6 +1,8 @@
 package printers
 
 import (
+	"strings"
+
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
 	"go.laravel.com/validation"
@@ -16,6 +18,12 @@ type Form struct {
 	Depth  float64 `json:"depth"`
 	Height float64 `json:"height"`
 	Colors int     `json:"colors"`
+	Serial string  `json:"serial"`
+}
+
+type listed struct {
+	models.Printer
+	Serial string `json:"serial"`
 }
 
 func (f *Form) Rules() validation.Rules {
@@ -25,6 +33,7 @@ func (f *Form) Rules() validation.Rules {
 		rule.Field(&f.Depth, rule.Required, rule.Min(1), rule.Max(5000)),
 		rule.Field(&f.Height, rule.Required, rule.Min(1), rule.Max(5000)),
 		rule.Field(&f.Colors, rule.Required, rule.Min(1), rule.Max(64)),
+		rule.Field(&f.Serial, rule.Max(100)),
 	)
 }
 
@@ -34,6 +43,7 @@ func (f *Form) fill(printer *models.Printer) {
 	printer.Depth = f.Depth
 	printer.Height = f.Height
 	printer.Colors = f.Colors
+	printer.Serial = strings.TrimSpace(f.Serial)
 }
 
 func Index(r *web.Request) *web.Response {
@@ -42,7 +52,12 @@ func Index(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	return inertia.Render("Printers", inertia.Props{"printers": printers})
+	list := make([]listed, len(printers))
+	for i, printer := range printers {
+		list[i] = listed{Printer: printer, Serial: printer.Serial}
+	}
+
+	return inertia.Render("Printers", inertia.Props{"printers": list})
 }
 
 func Store(r *web.Request) *web.Response {

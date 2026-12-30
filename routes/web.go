@@ -13,6 +13,7 @@ import (
 	"app/handlers/account"
 	"app/handlers/addresses"
 	"app/handlers/admins"
+	"app/handlers/commentreads"
 	"app/handlers/comments"
 	"app/handlers/devsessions"
 	"app/handlers/invitations"
@@ -23,8 +24,11 @@ import (
 	"app/handlers/passkeysessions"
 	"app/handlers/passwordlinks"
 	"app/handlers/passwords"
+	"app/handlers/paymentreminders"
+	"app/handlers/payments"
 	"app/handlers/people"
 	"app/handlers/printerchoices"
+	"app/handlers/printers"
 	"app/handlers/printfiles"
 	"app/handlers/prints"
 	"app/handlers/pushsubscriptions"
@@ -34,6 +38,7 @@ import (
 	"app/handlers/sessions"
 	"app/handlers/statuses"
 	"app/handlers/submissions"
+	"app/handlers/unreadcomments"
 	"app/handlers/waiting"
 )
 
@@ -94,6 +99,8 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Put("/prints/{print}/status", statuses.Update)
 		route.Post("/prints/{print}/comments", comments.Store).Middleware(middleware.ThrottlePerMinute(20))
 		route.Delete("/comments/{comment}", comments.Destroy)
+		route.Post("/prints/{print}/reads", commentreads.Store)
+		route.Delete("/unread-comments", unreadcomments.Destroy)
 		route.Post("/push-subscriptions", pushsubscriptions.Store)
 		route.Delete("/push-subscriptions", pushsubscriptions.Destroy)
 		route.Get("/prints/{print}/mesh", meshes.Show)
@@ -107,6 +114,13 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Get("/people", people.Index)
 		route.Put("/people/{user}", people.Update)
 		route.Post("/people/{user}/password-link", passwordlinks.Store)
+		route.Post("/people/{user}/payment-reminder", paymentreminders.Store)
+		route.Put("/prints/{print}/payment", payments.Store)
+		route.Delete("/prints/{print}/payment", payments.Destroy)
+		route.Get("/printers", printers.Index)
+		route.Post("/printers", printers.Store)
+		route.Put("/printers/{printer}", printers.Update)
+		route.Delete("/printers/{printer}", printers.Destroy)
 		route.Post("/invites", invites.Store)
 		route.Delete("/invites/{invite}", invites.Destroy)
 	})

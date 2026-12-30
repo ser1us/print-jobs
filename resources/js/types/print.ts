@@ -1,4 +1,4 @@
-import type { Text } from '../lang';
+import type { Text, Translate } from '../lang';
 import type { PostalAddress } from './address';
 
 export type PrintStatus = 'draft' | 'submitted' | 'accepted' | 'printing' | 'done' | 'collected' | 'declined';
@@ -34,9 +34,12 @@ export interface Slot {
 }
 
 export interface Printer {
-    id: string;
+    id: number;
     name: string;
-    size: Size;
+    /** The build volume in millimetres. */
+    width: number;
+    depth: number;
+    height: number;
     colors: number;
 }
 
@@ -50,7 +53,7 @@ export interface Print {
     quantity: number;
     notes: string | null;
     filaments: (Filament & { grams: number })[] | null;
-    printer: string | null;
+    printer_id: number | null;
     estimate_rappen: number | null;
     price_rappen: number | null;
     decline_reason: string | null;
@@ -70,6 +73,33 @@ export interface Comment {
     author: string;
     staff: boolean;
     mine: boolean;
+}
+
+export interface UnreadComment {
+    id: number;
+    print_id: number;
+    title: string;
+    author: string;
+    body: string;
+    created_at: string;
+}
+
+/** What one customer still has to pay for finished prints. */
+export interface Debt {
+    user_id: number;
+    name: string;
+    rappen: number;
+    prints: { id: number; title: string; rappen: number }[];
+    reminded_at: string | null;
+    notifiable: boolean;
+    message: string;
+}
+
+/** The year that the board shows in its column of paid prints. */
+export interface PaidYear {
+    year: number;
+    years: number[];
+    rappen: number;
 }
 
 export interface BankAccount {
@@ -114,6 +144,16 @@ export function needsFilament(print: Print): boolean {
     return print.status === 'submitted' || print.status === 'accepted' || print.status === 'printing';
 }
 
+export function owed(print: Print): boolean {
+    return (print.status === 'done' || print.status === 'collected') && !!print.price_rappen && !print.paid_at;
+}
+
+export function aheadText(t: Translate, ahead: number): string {
+    if (ahead === 0) return t("You're next");
+
+    return ahead === 1 ? t('1 print is before yours') : t(':count prints are before yours', { count: ahead });
+}
+
 export function francs(rappen: number): string {
     return `CHF ${(rappen / 100).toFixed(2)}`;
 }
@@ -127,11 +167,8 @@ export function misfit(print: Print, printer: Printer, filamentIds: number[]): '
     const size = print.geometry && (print.geometry.largest?.[0] ? print.geometry.largest : print.geometry.size);
     if (size) {
         const [width, depth] = [Math.max(size[0], size[1]), Math.min(size[0], size[1])];
-        const [bedWidth, bedDepth] = [
-            Math.max(printer.size[0], printer.size[1]),
-            Math.min(printer.size[0], printer.size[1]),
-        ];
-        if (width > bedWidth || depth > bedDepth || size[2] > printer.size[2]) return 'too big';
+        const [bedWidth, bedDepth] = [Math.max(printer.width, printer.depth), Math.min(printer.width, printer.depth)];
+        if (width > bedWidth || depth > bedDepth || size[2] > printer.height) return 'too big';
     }
 
     return new Set(filamentIds).size > printer.colors ? 'too many colours' : null;

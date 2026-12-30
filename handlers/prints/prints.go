@@ -23,13 +23,9 @@ import (
 	"app/models"
 	"app/pricing"
 	"app/printables"
-	"app/printers"
 	"app/services"
 	"app/spoolman"
 )
-
-// closedPrints is how many prints the board still shows in each of its closed columns.
-const closedPrints = 40
 
 type NewPrint struct {
 	Title     string      `json:"title"`
@@ -62,34 +58,64 @@ func Index(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	return inertia.Render("Prints/Index", inertia.Props{"prints": prints})
+	unread, err := unreadComments(r, user)
+	if err != nil {
+		return web.Fail(err)
+	}
+	everyone, err := printsAhead(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	ahead := map[int64]int{}
+	for _, print := range prints {
+		if count, ok := everyone[print.ID]; ok {
+			ahead[print.ID] = count
+		}
+	}
+
+	return inertia.Render("Prints/Index", inertia.Props{"prints": prints, "unread": unread, "ahead": ahead})
 }
 
 func board(r *web.Request, user *models.User) *web.Response {
-	active, err := model.Query[models.Print]().With("user").WithCount("comments").
-		WhereIn("status", []models.PrintStatus{
-			models.PrintSubmitted, models.PrintAccepted, models.PrintPrinting, models.PrintDone,
-		}).
+	prints, err := model.Query[models.Print]().With("user").WithCount("comments").
+		WhereNotIn("status", []models.PrintStatus{models.PrintDraft, models.PrintCollected}).
 		OrderBy("submitted_at").OrderBy("id").Get(r)
 	if err != nil {
 		return web.Fail(err)
 	}
-	prints := active
-	for _, status := range []models.PrintStatus{models.PrintCollected, models.PrintDeclined} {
-		closed, err := model.Query[models.Print]().With("user").WithCount("comments").WhereEq("status", status).
-			OrderByDesc("updated_at").OrderByDesc("id").Limit(closedPrints).Get(r)
-		if err != nil {
-			return web.Fail(err)
-		}
-		prints = append(prints, closed...)
+	unpaid, err := model.Query[models.Print]().With("user").WithCount("comments").
+		WhereEq("status", models.PrintCollected).WhereNull("paid_at").
+		OrderByDesc("updated_at").OrderByDesc("id").Get(r)
+	if err != nil {
+		return web.Fail(err)
 	}
+	paid, summary, err := paidPrints(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	prints = slices.Concat(prints, unpaid, paid)
 	drafts, err := model.Query[models.Print]().
 		WhereEq("user_id", user.ID).WhereEq("status", models.PrintDraft).OrderByDesc("id").Get(r)
 	if err != nil {
 		return web.Fail(err)
 	}
 
-	return inertia.Render("Prints/Board", inertia.Props{"prints": prints, "drafts": drafts, "printers": printers.All, "stock": inertia.Defer(stock)})
+	printers, err := models.Printers(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	unread, err := unreadComments(r, user)
+	if err != nil {
+		return web.Fail(err)
+	}
+	debts, err := actions.Debts(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return inertia.Render("Prints/Board", inertia.Props{
+		"prints": prints, "drafts": drafts, "printers": printers, "unread": unread, "debts": debts, "paid": summary, "stock": inertia.Defer(stock),
+	})
 }
 
 func Create(*web.Request) *web.Response {
@@ -141,17 +167,28 @@ func Show(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	printers, err := models.Printers(r)
+	if err != nil {
+		return web.Fail(err)
+	}
 	props := inertia.Props{
 		"print":      print,
 		"filaments":  nil,
 		"twintPhone": services.From(r).TwintPhone,
-		"printers":   printers.All,
+		"printers":   printers,
 	}
 	if print.AwaitsPayment() {
 		props["bankAccount"] = services.From(r).BankAccount
 	}
 	if slices.Contains(models.QueuedStatuses, print.Status) {
 		props["stock"] = inertia.Defer(stock)
+		ahead, err := printsAhead(r)
+		if err != nil {
+			return web.Fail(err)
+		}
+		if count, ok := ahead[print.ID]; ok {
+			props["ahead"] = count
+		}
 	}
 	if print.Status != models.PrintDraft {
 		if props["comments"], err = commentsOn(r, &print); err != nil {

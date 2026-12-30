@@ -71,6 +71,8 @@ Delete old copies yourself when you no longer need them.
 - A new link for a forgotten owner password: `sudo docker compose exec app /app/print-jobs owner:link --reset`
 - After changing `.env`, run `sudo docker compose up -d`. A plain restart keeps the old settings.
 - Passkeys belong to the address in `APP_URL`. If it changes, people log in with their password and add new ones.
+- Admins add their printers on the Printers page. An installation from before that page keeps the two printers that were
+  built in.
 - Browser notifications need nothing in `.env`. Everyone turns them on for each browser, on the account page or below a print's comments. On an iPhone or iPad the site must be on the Home Screen first. They are signed with a key made from `APP_KEY`, so if that changes, people turn them on again.
 - The browser makers' push services (Google, Apple, Mozilla, Microsoft) deliver the notifications. They can't read them, but they see the address in `APP_URL`.
 - Other people who forget theirs get a link from an admin, on the People page.

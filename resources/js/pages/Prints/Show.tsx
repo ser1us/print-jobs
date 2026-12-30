@@ -9,6 +9,7 @@ import AppLayout from '../../layouts/AppLayout';
 import type { PushSettings } from '../../push';
 import type { Address, AddressKind, PostalAddress } from '../../types/address';
 import {
+    aheadText,
     francs,
     misfit,
     needsFilament,
@@ -34,6 +35,8 @@ interface Props {
     bankAccount?: BankAccount | null;
     printers: Printer[];
     stock?: Stock;
+    /** How many prints come first, while this one waits. */
+    ahead?: number;
     /** These are only there once the print is sent. */
     comments?: Comment[];
     push?: PushSettings;
@@ -139,6 +142,7 @@ export default function Show(props: Props) {
                             twintPhone={twintPhone}
                             bankAccount={bankAccount ?? null}
                             admin={auth.admin}
+                            ahead={props.ahead}
                         />
                     )}
                     {needsFilament(print) && print.filaments && (
@@ -280,9 +284,10 @@ function SubmitForm({
     const shown = filaments.filter((filament) => material === '' || filament.material === material);
     const chosen = picked.map((id) => filaments.find((filament) => filament.id === id));
     const complete = chosen.every((filament) => filament !== undefined);
-    const tooMany = new Set(picked.filter((id) => id > 0)).size > 4;
+    const most = Math.max(0, ...printers.map((printer) => printer.colors));
+    const tooMany = most > 0 && new Set(picked.filter((id) => id > 0)).size > most;
     const total = complete ? totalEstimate(chosen, slots) : null;
-    const fits = printers.some((printer) => misfit(print, printer, picked) === null);
+    const fits = printers.length === 0 || printers.some((printer) => misfit(print, printer, picked) === null);
     const fitsAlone = printers.some((printer) => misfit(print, printer, []) === null);
 
     function grams(filament: FilamentOption, slot: number): number {
@@ -392,7 +397,9 @@ function SubmitForm({
                     {problems.filament_ids && <span className="text-red-700">{problems.filament_ids}</span>}
                     {tooMany && (
                         <span className="text-red-700">
-                            {t('A print can use up to 4 different filaments. Use the same one for some colours.')}
+                            {t('A print can use up to :count different filaments. Use the same one for some colours.', {
+                                count: most,
+                            })}
                         </span>
                     )}
                 </fieldset>
@@ -525,9 +532,10 @@ interface SummaryProps {
     twintPhone: string;
     bankAccount: BankAccount | null;
     admin: boolean;
+    ahead?: number;
 }
 
-function Summary({ print, twintPhone, bankAccount, admin }: SummaryProps) {
+function Summary({ print, twintPhone, bankAccount, admin, ahead }: SummaryProps) {
     const t = useT();
     const price = print.status === 'submitted' ? null : print.price_rappen;
 
@@ -552,6 +560,15 @@ function Summary({ print, twintPhone, bankAccount, admin }: SummaryProps) {
                                     {filament.vendor} {filament.name} ({filament.material})
                                 </span>
                             ))}
+                        </dd>
+                    </>
+                )}
+                {ahead !== undefined && (
+                    <>
+                        <dt className="text-stone-600">{t('Queue')}</dt>
+                        <dd>
+                            {aheadText(t, ahead)}
+                            <span className="block text-stone-600">{t('The order can still change.')}</span>
                         </dd>
                     </>
                 )}

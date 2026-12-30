@@ -21,7 +21,6 @@ import (
 	"app/jobs"
 	"app/models"
 	"app/pricing"
-	"app/printers"
 	"app/services"
 	"app/spoolman"
 )
@@ -97,13 +96,17 @@ func Store(r *web.Request) *web.Response {
 			chosen[i].Grams = part.Grams * float64(form.Quantity)
 		}
 	}
-	if len(used) > printers.MaxColors {
-		return web.Invalid("filament_ids", lang.Get(r, "A print can use up to :count different filaments. Use the same one for some colours.", "count", printers.MaxColors))
+	printers, err := models.Printers(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if most := models.MaxColors(printers); most > 0 && len(used) > most {
+		return web.Invalid("filament_ids", lang.Get(r, "A print can use up to :count different filaments. Use the same one for some colours.", "count", most))
 	}
 
 	if size := print.LargestSize(); size != nil {
 		print.EstimateRappen = new(total.Rappen(form.Quantity))
-		print.Printer = printers.Suggest(*size, len(used))
+		print.PrinterID = models.SuggestPrinter(printers, *size, len(used))
 	}
 	print.Filaments = &db.JSON[[]models.PrintFilament]{V: chosen}
 	print.Quantity = form.Quantity

@@ -41,18 +41,18 @@ export function Swatch({ colors }: { colors: string[] }) {
 export function PrinterSelect({ print, printers }: { print: Print; printers: Printer[] }) {
     const t = useT();
     const ids = print.filaments?.map((filament) => filament.id) ?? [];
-    const chosen = printers.find((printer) => printer.id === print.printer);
+    const chosen = printers.find((printer) => printer.id === print.printer_id);
     const problem = chosen && misfit(print, chosen, ids);
 
     return (
         <div className="flex flex-col gap-1">
             <select
                 aria-label={t('Printer for :title', { title: print.title })}
-                value={print.printer ?? ''}
+                value={print.printer_id ?? ''}
                 onChange={(event) =>
                     router.put(
                         `/prints/${print.id}/printer`,
-                        { printer: event.target.value || null },
+                        { printer_id: event.target.value ? Number(event.target.value) : null },
                         { preserveScroll: true, only: ['prints', 'print'], preserveState: true },
                     )
                 }

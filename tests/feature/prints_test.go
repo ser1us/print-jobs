@@ -275,6 +275,8 @@ func TestMulticolourPrintsNeedAFilamentPerColour(t *testing.T) {
 	fakeSpoolman(client)
 	user, boss := client.Create(factories.User), admin(client)
 	print := upload(t, client, &user)
+	big := client.Create(factories.Printer, func(printer *models.Printer) { printer.Width, printer.Colors = 270, 4 })
+	small := client.Create(factories.Printer)
 	print.Geometry.V.Slots = []models.PrintSlot{{Color: "#FFFFFF", Triangles: 2, Share: 0.75}, {Triangles: 2, Share: 0.25}}
 	if err := model.Save(client.Context(), &print); err != nil {
 		t.Fatal(err)
@@ -286,16 +288,23 @@ func TestMulticolourPrintsNeedAFilamentPerColour(t *testing.T) {
 	if print.Status != models.PrintSubmitted || len(print.Filaments.V) != 2 || print.Filaments.V[0].Grams <= print.Filaments.V[1].Grams {
 		t.Fatalf("unexpected print %+v", print)
 	}
-	if print.Printer == nil || *print.Printer != "u1" {
-		t.Errorf("two colours should go to the U1, got %v", print.Printer)
+	if print.PrinterID == nil || *print.PrinterID != big.ID {
+		t.Errorf("two colours should go to the big printer, got %v", print.PrinterID)
 	}
 
-	client.ActingAs(&user).Put(path(print, "/printer"), url.Values{"printer": {"a1-mini"}}).AssertNotFound()
-	client.ActingAs(&boss).Put(path(print, "/printer"), url.Values{"printer": {"nope"}}).AssertInvalid("printer")
-	client.ActingAs(&boss).Put(path(print, "/printer"), url.Values{"printer": {"a1-mini"}})
+	choice := url.Values{"printer_id": {strconv.FormatInt(small.ID, 10)}}
+	client.ActingAs(&user).Put(path(print, "/printer"), choice).AssertNotFound()
+	client.ActingAs(&boss).Put(path(print, "/printer"), url.Values{"printer_id": {"999"}}).AssertInvalid("printer_id")
+	client.ActingAs(&boss).Put(path(print, "/printer"), choice)
 	client.Refresh(&print)
-	if *print.Printer != "a1-mini" {
-		t.Errorf("printer = %v", *print.Printer)
+	if *print.PrinterID != small.ID {
+		t.Errorf("printer = %v", *print.PrinterID)
+	}
+
+	client.ActingAs(&boss).Delete("/printers/" + strconv.FormatInt(small.ID, 10))
+	client.Refresh(&print)
+	if print.PrinterID != nil {
+		t.Errorf("a removed printer is still on the print: %v", *print.PrinterID)
 	}
 }
 

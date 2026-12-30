@@ -50,17 +50,18 @@ type Print struct {
 	Quantity       int                       `json:"quantity"`
 	Notes          *string                   `json:"notes"`
 	Filaments      *db.JSON[[]PrintFilament] `json:"filaments"`
-	Printer        *string                   `json:"printer"`
+	PrinterID      *int64                    `json:"printer_id"`
 	EstimateRappen *int64                    `json:"estimate_rappen"`
 	PriceRappen    *int64                    `json:"price_rappen"`
 	DeclineReason  *string                   `json:"decline_reason"`
 	// DeliveryAddress is nil when the customer picks the print up.
-	DeliveryAddress *db.JSON[PrintAddress] `json:"delivery_address"`
-	BillingAddress  *db.JSON[PrintAddress] `json:"billing_address"`
-	SubmittedAt     *time.Time             `json:"submitted_at"`
-	PaidAt          *time.Time             `json:"paid_at"`
-	CreatedAt       time.Time              `json:"created_at"`
-	UpdatedAt       time.Time              `json:"updated_at"`
+	DeliveryAddress   *db.JSON[PrintAddress] `json:"delivery_address"`
+	BillingAddress    *db.JSON[PrintAddress] `json:"billing_address"`
+	SubmittedAt       *time.Time             `json:"submitted_at"`
+	PaidAt            *time.Time             `json:"paid_at"`
+	PaymentRemindedAt *time.Time             `json:"-"`
+	CreatedAt         time.Time              `json:"created_at"`
+	UpdatedAt         time.Time              `json:"updated_at"`
 
 	User          *User     `json:"user,omitzero" model:"belongs_to"`
 	Comments      []Comment `json:"-" model:"has_many"`
@@ -108,6 +109,12 @@ func (p *Print) MoveTo(status PrintStatus, reason *string) {
 // AwaitsPayment reports whether the customer has a final price that isn't paid yet.
 func (p *Print) AwaitsPayment() bool {
 	return p.Status.NeedsPrice() && p.PriceRappen != nil && *p.PriceRappen > 0 && p.PaidAt == nil
+}
+
+// UnpaidPrints finds the prints that are finished, but not paid.
+func UnpaidPrints() *model.Builder[Print] {
+	return model.Query[Print]().WhereIn("status", []PrintStatus{PrintDone, PrintCollected}).
+		Where("price_rappen", ">", 0).WhereNull("paid_at")
 }
 
 func ViewPrint(print *Print) auth.Ability[User] {

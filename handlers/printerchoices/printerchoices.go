@@ -2,21 +2,20 @@ package printerchoices
 
 import (
 	"go.laravel.com/auth"
+	"go.laravel.com/lang"
 	"go.laravel.com/model"
 	"go.laravel.com/validation"
-	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
 	"app/models"
-	"app/printers"
 )
 
 type UpdatePrinter struct {
-	Printer *string `json:"printer"`
+	PrinterID *int64 `json:"printer_id"`
 }
 
 func (f *UpdatePrinter) Rules() validation.Rules {
-	return validation.For(f, rule.Field(&f.Printer, rule.In(printers.IDs()...)))
+	return validation.For(f)
 }
 
 func Update(r *web.Request) *web.Response {
@@ -31,8 +30,17 @@ func Update(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	if form.PrinterID != nil {
+		known, err := model.Query[models.Printer]().WhereEq("id", *form.PrinterID).Exists(r)
+		if err != nil {
+			return web.Fail(err)
+		}
+		if !known {
+			return web.Invalid("printer_id", lang.Get(r, "This printer is gone. Pick another one."))
+		}
+	}
 
-	print.Printer = form.Printer
+	print.PrinterID = form.PrinterID
 	if err := model.Save(r, &print); err != nil {
 		return web.Fail(err)
 	}

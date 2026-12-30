@@ -1,5 +1,5 @@
-import { Link, useForm, usePoll } from '@inertiajs/react';
-import { type SubmitEvent } from 'react';
+import { Link, router, useForm, usePage, usePoll } from '@inertiajs/react';
+import { useEffect, useRef, type SubmitEvent } from 'react';
 import { useLocale, useT } from '../lang';
 import type { PushSettings } from '../push';
 import type { Comment } from '../types/print';
@@ -9,7 +9,28 @@ import { Field, input, primaryButton } from './ui';
 export function Comments({ printId, comments, push }: { printId: number; comments: Comment[]; push: PushSettings }) {
     const t = useT();
     const locale = useLocale();
-    usePoll(10_000, { only: ['print', 'comments', 'bankAccount'] });
+    const { unread } = usePage<{ auth: { unread: number } }>().props.auth;
+    usePoll(10_000, { only: ['print', 'comments', 'bankAccount', 'ahead', 'auth'] });
+
+    const latest = comments.at(-1)?.id ?? 0;
+    const read = useRef(0);
+    useEffect(() => {
+        // A page in a background tab keeps refreshing, but nobody has read it.
+        const markRead = () => {
+            if (document.hidden || unread === 0 || latest <= read.current) return;
+            read.current = latest;
+            router.post(
+                `/prints/${printId}/reads`,
+                { comment_id: latest },
+                { only: ['auth'], async: true, showProgress: false, preserveScroll: true, preserveState: true },
+            );
+        };
+        markRead();
+        document.addEventListener('visibilitychange', markRead);
+
+        return () => document.removeEventListener('visibilitychange', markRead);
+    }, [printId, latest, unread]);
+
     const { data, setData, post, processing, errors, reset } = useForm({ body: '' });
     const when = (time: string) =>
         new Date(time).toLocaleString(locale === 'de' ? 'de-CH' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short' });

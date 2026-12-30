@@ -6,7 +6,7 @@ import { currentEndpoint } from '../push';
 interface SharedProps {
     [key: string]: unknown;
     name: string;
-    auth: { user: { name: string } | null; admin: boolean; pending: number };
+    auth: { user: { name: string } | null; admin: boolean; pending: number; unread: number };
 }
 
 export default function AppLayout({
@@ -33,13 +33,28 @@ export default function AppLayout({
         <div className="min-h-screen bg-stone-50 text-stone-900">
             <Head title={title} />
             <header className="border-b border-stone-200 bg-white">
-                <div className={`mx-auto flex ${width} items-center justify-between gap-4 px-4 py-3`}>
+                <div
+                    className={`mx-auto flex ${width} flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3`}
+                >
                     <Link href="/" className="font-semibold">
                         {props.name}
                     </Link>
-                    <div className="flex items-center gap-4 text-sm text-stone-600">
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-stone-600">
                         {props.auth.user && (
                             <>
+                                {props.auth.unread > 0 && (
+                                    <Link
+                                        href="/"
+                                        className="rounded-full bg-teal-100 px-2 py-0.5 text-xs font-medium text-teal-950 hover:underline"
+                                    >
+                                        {t('Unread: :count', { count: props.auth.unread })}
+                                    </Link>
+                                )}
+                                {props.auth.admin && (
+                                    <Link href="/printers" className="hover:underline">
+                                        {t('Printers')}
+                                    </Link>
+                                )}
                                 {props.auth.admin && (
                                     <Link href="/people" className="hover:underline">
                                         {t('People')}

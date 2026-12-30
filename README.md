@@ -21,19 +21,22 @@ and who still has to pay.
 - Get a rough price for filament and electricity right away. Your work and time are added on top.
 - Pick the print up or have it sent, with saved delivery and billing addresses.
 - Order an earlier print again.
+- See how many prints come first.
 
 **Running the queue**
 
 - A board with drag and drop, from review to picked up or sent.
 - The final price is yours to set, and customers see it before anything is printed.
 - See if there is enough filament for everything in the queue, with a link to search for more in a shop.
-- A printer is suggested by size and number of colours.
-- Comments on each print, so questions don't get lost in a chat.
+- A printer is suggested by size and number of colours. Add your own printers on the Printers page.
+- Comments on each print, so questions don't get lost in a chat, and a list of the ones you haven't read.
 
 **Getting paid**
 
 - TWINT, with the amount and message to use.
 - A Swiss QR-bill with everything filled in, to scan with a banking app.
+- See who still owes you for finished prints, and send a reminder.
+- Prints stay on the board until you confirm the payment, and then move to the paid ones of that year.
 
 **People and notifications**
 
@@ -46,8 +49,6 @@ and who still has to pay.
 
 - Prices are in Swiss francs, and the payment options are made for Switzerland.
 - It needs a running Spoolman for the list of filaments.
-- The printers are a Bambu Lab A1 mini and a Snapmaker U1. For others, change `printers/printers.go` and build the image
-  yourself.
 - It doesn't slice models or control printers. You still do that in your slicer.
 
 ## Running it with Docker Compose

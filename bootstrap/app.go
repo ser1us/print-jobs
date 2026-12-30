@@ -83,7 +83,16 @@ func share(r *web.Request) (inertia.Props, error) {
 		}
 	}
 
+	unread := 0
+	if models.HasAccess(r, user) {
+		var err error
+		if unread, err = models.UnreadComments(r, user).Count(r); err != nil {
+			return nil, err
+		}
+	}
+
 	return inertia.Props{
+		"auth.unread":  unread,
 		"auth.user":    user,
 		"auth.admin":   admin,
 		"auth.pending": pending,

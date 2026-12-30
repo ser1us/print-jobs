@@ -1,0 +1,157 @@
+import { Link, useForm } from '@inertiajs/react';
+import { useEffect, useRef, useState, type SubmitEvent } from 'react';
+import { Field, input, primaryButton } from '../components/ui';
+import { useT } from '../lang';
+import AppLayout from '../layouts/AppLayout';
+import type { Printer } from '../types/print';
+
+const smallButton =
+    'cursor-pointer rounded-md border border-stone-300 bg-white px-2.5 py-1 text-xs font-medium hover:bg-stone-100';
+
+export default function Printers({ printers }: { printers: Printer[] }) {
+    const t = useT();
+    const [editing, setEditing] = useState<Printer | 'new' | null>(null);
+
+    return (
+        <AppLayout title={t('Printers')}>
+            <div className="flex max-w-xl flex-col gap-6">
+                <div className="flex flex-col gap-1">
+                    <h1 className="text-2xl font-semibold">{t('Printers')}</h1>
+                    <p className="text-sm text-stone-600">
+                        {t(
+                            'A new print is given to the smallest printer that it fits on. You can change it on the board.',
+                        )}
+                    </p>
+                </div>
+                {printers.length === 0 && <p>{t('No printers yet.')}</p>}
+                {printers.length > 0 && (
+                    <ul className="divide-y divide-stone-200 rounded-lg border border-stone-200 bg-white text-sm">
+                        {printers.map((printer) => (
+                            <li
+                                key={printer.id}
+                                className="flex flex-wrap items-center justify-between gap-3 px-4 py-3"
+                            >
+                                <span className="min-w-0 break-words">
+                                    <span className="block font-medium">{printer.name}</span>
+                                    <span className="text-stone-600">
+                                        {printer.width} × {printer.depth} × {printer.height} mm ·{' '}
+                                        {t('Filaments: :count', { count: printer.colors })}
+                                    </span>
+                                </span>
+                                <span className="flex gap-2">
+                                    <button type="button" onClick={() => setEditing(printer)} className={smallButton}>
+                                        {t('Edit')}
+                                    </button>
+                                    <Link
+                                        href={`/printers/${printer.id}`}
+                                        method="delete"
+                                        as="button"
+                                        preserveScroll
+                                        onBefore={() =>
+                                            confirm(
+                                                t(
+                                                    'Remove this printer? Its prints stay, but no longer have a printer.',
+                                                ),
+                                            )
+                                        }
+                                        className={smallButton}
+                                    >
+                                        {t('Remove')}
+                                    </Link>
+                                </span>
+                            </li>
+                        ))}
+                    </ul>
+                )}
+                <button type="button" onClick={() => setEditing('new')} className={`${primaryButton} self-start`}>
+                    {t('Add printer')}
+                </button>
+            </div>
+            {editing && (
+                <PrinterDialog printer={editing === 'new' ? undefined : editing} onClose={() => setEditing(null)} />
+            )}
+        </AppLayout>
+    );
+}
+
+function PrinterDialog({ printer, onClose }: { printer?: Printer; onClose: () => void }) {
+    const t = useT();
+    const dialog = useRef<HTMLDialogElement>(null);
+    const { data, setData, post, put, processing, errors } = useForm({
+        name: printer?.name ?? '',
+        width: String(printer?.width ?? ''),
+        depth: String(printer?.depth ?? ''),
+        height: String(printer?.height ?? ''),
+        colors: String(printer?.colors ?? 1),
+    });
+
+    useEffect(() => dialog.current?.showModal(), []);
+
+    function submit(event: SubmitEvent) {
+        event.preventDefault();
+        const options = { preserveScroll: true, preserveState: true, onSuccess: onClose };
+        if (printer) put(`/printers/${printer.id}`, options);
+        else post('/printers', options);
+    }
+
+    const number = (name: 'width' | 'depth' | 'height' | 'colors', max: number, step: number | 'any') => (
+        <input
+            name={name}
+            type="number"
+            min={1}
+            max={max}
+            step={step}
+            required
+            value={data[name]}
+            onChange={(event) => setData(name, event.target.value)}
+            className={input}
+        />
+    );
+
+    return (
+        <dialog
+            ref={dialog}
+            aria-labelledby="printer-title"
+            onClose={onClose}
+            className="m-auto w-full max-w-md rounded-lg p-6 backdrop:bg-black/40"
+        >
+            <form onSubmit={submit} className="flex flex-col gap-4">
+                <h2 id="printer-title" className="font-semibold">
+                    {t(printer ? 'Edit printer' : 'Add printer')}
+                </h2>
+                <Field label={t('Name')} error={errors.name}>
+                    <input
+                        name="name"
+                        maxLength={100}
+                        required
+                        value={data.name}
+                        onChange={(event) => setData('name', event.target.value)}
+                        className={input}
+                    />
+                </Field>
+                <div className="grid grid-cols-3 gap-3">
+                    <Field label={t('Width (mm)')} error={errors.width}>
+                        {number('width', 5000, 'any')}
+                    </Field>
+                    <Field label={t('Depth (mm)')} error={errors.depth}>
+                        {number('depth', 5000, 'any')}
+                    </Field>
+                    <Field label={t('Height (mm)')} error={errors.height}>
+                        {number('height', 5000, 'any')}
+                    </Field>
+                </div>
+                <Field label={t('Filaments in one print')} error={errors.colors}>
+                    {number('colors', 64, 1)}
+                </Field>
+                <div className="flex justify-end gap-3">
+                    <button type="button" onClick={() => dialog.current?.close()} className={smallButton}>
+                        {t('Cancel')}
+                    </button>
+                    <button disabled={processing} className={primaryButton}>
+                        {t('Save')}
+                    </button>
+                </div>
+            </form>
+        </dialog>
+    );
+}

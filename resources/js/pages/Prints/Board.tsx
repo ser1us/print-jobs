@@ -1,6 +1,8 @@
 import { Link, router, usePoll } from '@inertiajs/react';
 import { useRef, useState, type DragEvent } from 'react';
 import { Field, input, primaryButton, PrinterSelect, Swatch } from '../../components/ui';
+import { Debts } from '../../components/Debts';
+import { UnreadComments } from '../../components/UnreadComments';
 import { StockNote } from '../../components/StockNote';
 import { useT, type Text } from '../../lang';
 import AppLayout from '../../layouts/AppLayout';
@@ -8,10 +10,13 @@ import {
     francs,
     needsFilament,
     uniqueFilaments,
+    type Debt,
+    type PaidYear,
     type Print,
     type Printer,
     type PrintStatus,
     type Stock,
+    type UnreadComment,
 } from '../../types/print';
 
 interface Column {
@@ -19,12 +24,17 @@ interface Column {
     title: Text;
     /** Whether it's only for prints to post, or only for prints to pick up. */
     delivery?: boolean;
+    /** Prints that are handed over stay in their column until somebody confirms the payment. */
+    paid?: boolean;
     next?: { status: PrintStatus; label: Text };
 }
 
 /** Columns in the same lane stand on top of each other, so that the board fits on a screen. */
 const lanes: Column[][] = [
-    [{ status: 'submitted', title: 'To review', next: { status: 'accepted', label: 'Approve' } }],
+    [
+        { status: 'submitted', title: 'To review', next: { status: 'accepted', label: 'Approve' } },
+        { status: 'declined', title: 'Declined', next: { status: 'submitted', label: 'Review again' } },
+    ],
     [{ status: 'accepted', title: 'To print', next: { status: 'printing', label: 'Start printing' } }],
     [{ status: 'printing', title: 'Printing', next: { status: 'done', label: 'Finished' } }],
     [
@@ -37,14 +47,38 @@ const lanes: Column[][] = [
         { status: 'done', delivery: true, title: 'Ready to send', next: { status: 'collected', label: 'Sent' } },
     ],
     [
-        { status: 'collected', delivery: false, title: 'Picked up' },
-        { status: 'collected', delivery: true, title: 'Sent' },
+        { status: 'collected', delivery: false, paid: false, title: 'Picked up' },
+        { status: 'collected', delivery: true, paid: false, title: 'Sent' },
     ],
-    [{ status: 'declined', title: 'Declined', next: { status: 'submitted', label: 'Review again' } }],
+    [{ status: 'collected', paid: true, title: 'Paid' }],
 ];
 
-function fits(column: Column, print: Print): boolean {
+function rightKind(column: Column, print: Print): boolean {
     return column.delivery === undefined || column.delivery === (print.delivery_address !== null);
+}
+
+function belongs(column: Column, print: Print): boolean {
+    return (
+        column.status === print.status &&
+        rightKind(column, print) &&
+        (column.paid === undefined || column.paid === (print.paid_at !== null))
+    );
+}
+
+/** Only prints that are handed over, or already paid, can go straight to the paid ones. */
+function accepts(column: Column, print: Print): boolean {
+    return rightKind(column, print) && (!column.paid || print.status === 'collected' || print.paid_at !== null);
+}
+
+function canConfirm(print: Print): boolean {
+    return (
+        print.status !== 'submitted' &&
+        print.status !== 'declined' &&
+        print.price_rappen !== null &&
+        print.paid_at === null &&
+        // A free print has nothing to pay, so there is only something to confirm at the end.
+        (print.price_rappen > 0 || print.status === 'collected')
+    );
 }
 
 const smallButton =
@@ -54,12 +88,15 @@ interface Props {
     prints: Print[];
     drafts: Print[];
     printers: Printer[];
+    unread: UnreadComment[];
+    debts: Debt[];
+    paid: PaidYear;
     stock?: Stock;
 }
 
-export default function Board({ prints, drafts, printers, stock }: Props) {
+export default function Board({ prints, drafts, printers, unread, debts, paid, stock }: Props) {
     const t = useT();
-    const [moving, setMoving] = useState<{ id: number; status: PrintStatus } | null>(null);
+    const [moving, setMoving] = useState<{ id: number; change: Partial<Print> } | null>(null);
     const [dragged, setDragged] = useState<number | null>(null);
     const [over, setOver] = useState<Text | null>(null);
     const [error, setError] = useState('');
@@ -69,21 +106,21 @@ export default function Board({ prints, drafts, printers, stock }: Props) {
     const [pricing, setPricing] = useState<{ print: Print; status: PrintStatus } | null>(null);
     const [price, setPrice] = useState('');
     const priceDialog = useRef<HTMLDialogElement>(null);
-    usePoll(30_000, { only: ['prints', 'stock'] });
+    usePoll(30_000, { only: ['prints', 'stock', 'unread', 'debts', 'paid', 'auth'] });
 
     const held = prints.find((print) => print.id === dragged);
-    const shown = prints.map((print) => (print.id === moving?.id ? { ...print, status: moving.status } : print));
+    const shown = prints.map((print) => (print.id === moving?.id ? { ...print, ...moving.change } : print));
 
     function move(id: number, status: PrintStatus, details: { reason?: string; price?: string } = {}) {
         setError('');
-        setMoving({ id, status });
+        setMoving({ id, change: { status } });
         router.put(
             `/prints/${id}/status`,
             { status, ...details },
             {
                 preserveScroll: true,
                 preserveState: true,
-                only: ['prints'],
+                only: ['prints', 'debts', 'paid'],
                 onSuccess: () => router.reload({ only: ['stock'] }),
                 onError: (errors) => setError(`${t('Print #:id', { id })}: ${Object.values(errors)[0]}`),
                 onFinish: () => setMoving(null),
@@ -91,13 +128,29 @@ export default function Board({ prints, drafts, printers, stock }: Props) {
         );
     }
 
-    function drop(event: DragEvent, status: PrintStatus) {
+    function setPaid(id: number, isPaid: boolean) {
+        setError('');
+        setMoving({ id, change: { paid_at: isPaid ? new Date().toISOString() : null } });
+        const options = {
+            preserveScroll: true,
+            preserveState: true,
+            only: ['prints', 'debts', 'paid'],
+            onError: (errors: Record<string, string>) =>
+                setError(`${t('Print #:id', { id })}: ${Object.values(errors)[0]}`),
+            onFinish: () => setMoving(null),
+        };
+        if (isPaid) router.put(`/prints/${id}/payment`, {}, options);
+        else router.delete(`/prints/${id}/payment`, options);
+    }
+
+    function drop(event: DragEvent, column: Column) {
         event.preventDefault();
         const print = prints.find((candidate) => candidate.id === dragged);
         setOver(null);
         setDragged(null);
-        if (!print || print.status === status) return;
-        moveOrAsk(print, status);
+        if (!print || belongs(column, print) || !accepts(column, print)) return;
+        if (print.status === 'collected' && column.status === 'collected') setPaid(print.id, column.paid === true);
+        else moveOrAsk(print, column.status);
     }
 
     function moveOrAsk(print: Print, status: PrintStatus) {
@@ -127,6 +180,16 @@ export default function Board({ prints, drafts, printers, stock }: Props) {
                     {t('New print')}
                 </Link>
             </div>
+            {printers.length === 0 && (
+                <p className="rounded-md bg-amber-50 px-4 py-3 text-sm text-amber-950">
+                    {t('No printers yet.')}{' '}
+                    <Link href="/printers" className="underline">
+                        {t('Add printer')}
+                    </Link>
+                </p>
+            )}
+            <UnreadComments unread={unread} />
+            <Debts debts={debts} disabled={moving !== null} onPaid={(id) => setPaid(id, true)} />
             {error && (
                 <p role="alert" className="rounded-md bg-red-50 px-4 py-3 text-sm text-red-800">
                     {error}
@@ -136,10 +199,8 @@ export default function Board({ prints, drafts, printers, stock }: Props) {
                 {lanes.map((lane) => (
                     <div key={lane[0].title} className="flex min-w-56 flex-1 flex-col gap-4">
                         {lane.map((column) => {
-                            const cards = shown.filter(
-                                (print) => print.status === column.status && fits(column, print),
-                            );
-                            const closed = held !== undefined && !fits(column, held);
+                            const cards = shown.filter((print) => belongs(column, print));
+                            const closed = held !== undefined && !accepts(column, held);
 
                             return (
                                 <section
@@ -154,7 +215,7 @@ export default function Board({ prints, drafts, printers, stock }: Props) {
                                         if (!event.currentTarget.contains(event.relatedTarget as Node | null))
                                             setOver(null);
                                     }}
-                                    onDrop={(event) => drop(event, column.status)}
+                                    onDrop={(event) => drop(event, column)}
                                     className={`flex min-h-40 shrink-0 grow flex-col gap-3 rounded-lg p-3 ${
                                         over === column.title && dragged !== null
                                             ? 'bg-teal-100 outline-2 outline-teal-700'
@@ -165,6 +226,32 @@ export default function Board({ prints, drafts, printers, stock }: Props) {
                                         {t(column.title)}
                                         <span className="font-normal text-stone-600 tabular-nums">{cards.length}</span>
                                     </h2>
+                                    {column.paid && (
+                                        <div className="flex items-center justify-between gap-2 text-sm">
+                                            <select
+                                                aria-label={t('Year')}
+                                                value={paid.year}
+                                                onChange={(event) =>
+                                                    router.get(
+                                                        '/',
+                                                        { year: event.target.value },
+                                                        {
+                                                            only: ['prints', 'paid'],
+                                                            preserveState: true,
+                                                            preserveScroll: true,
+                                                            replace: true,
+                                                        },
+                                                    )
+                                                }
+                                                className="rounded-md border border-stone-300 bg-white px-2 py-1 text-xs"
+                                            >
+                                                {paid.years.map((year) => (
+                                                    <option key={year}>{year}</option>
+                                                ))}
+                                            </select>
+                                            <span className="tabular-nums">{francs(paid.rappen)}</span>
+                                        </div>
+                                    )}
                                     {cards.map((print) => (
                                         <article
                                             key={print.id}
@@ -182,7 +269,13 @@ export default function Board({ prints, drafts, printers, stock }: Props) {
                                                 dragged === print.id || moving?.id === print.id ? 'opacity-50' : ''
                                             }`}
                                         >
-                                            <Card print={print} stock={stock} />
+                                            <Card
+                                                print={print}
+                                                stock={stock}
+                                                unread={
+                                                    unread.filter((comment) => comment.print_id === print.id).length
+                                                }
+                                            />
                                             {column.status !== 'collected' && column.status !== 'declined' && (
                                                 <PrinterSelect print={print} printers={printers} />
                                             )}
@@ -195,6 +288,26 @@ export default function Board({ prints, drafts, printers, stock }: Props) {
                                                         className={smallButton}
                                                     >
                                                         {t(column.next.label)}
+                                                    </button>
+                                                )}
+                                                {canConfirm(print) && (
+                                                    <button
+                                                        type="button"
+                                                        disabled={moving !== null}
+                                                        onClick={() => setPaid(print.id, true)}
+                                                        className={`${smallButton} text-emerald-800`}
+                                                    >
+                                                        {t('Confirm payment')}
+                                                    </button>
+                                                )}
+                                                {column.paid && (
+                                                    <button
+                                                        type="button"
+                                                        disabled={moving !== null}
+                                                        onClick={() => setPaid(print.id, false)}
+                                                        className={smallButton}
+                                                    >
+                                                        {t('Not paid after all')}
                                                     </button>
                                                 )}
                                                 {column.status === 'submitted' && (
@@ -313,7 +426,7 @@ export default function Board({ prints, drafts, printers, stock }: Props) {
     );
 }
 
-function Card({ print, stock }: { print: Print; stock?: Stock }) {
+function Card({ print, stock, unread }: { print: Print; stock?: Stock; unread: number }) {
     const t = useT();
     const price = print.price_rappen ?? print.estimate_rappen;
     const final = print.price_rappen !== null && print.status !== 'submitted';
@@ -354,7 +467,10 @@ function Card({ print, stock }: { print: Print; stock?: Stock }) {
                 </p>
             )}
             {!!print.comments_count && (
-                <p className="text-teal-800">{t('Comments: :count', { count: print.comments_count })}</p>
+                <p className="text-teal-800">
+                    {t('Comments: :count', { count: print.comments_count })}
+                    {unread > 0 && <strong> · {t('Unread: :count', { count: unread })}</strong>}
+                </p>
             )}
             {print.quantity > 1 && <p>{t(':count copies', { count: print.quantity })}</p>}
             {print.decline_reason && <p className="break-words text-red-700">{print.decline_reason}</p>}

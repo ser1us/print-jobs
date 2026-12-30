@@ -1,11 +1,7 @@
 # Print Jobs
 
-A small web app for running a 3D printing queue for friends and family. Customers sign up, upload a 3MF or
-STL file or paste a link, see it in 3D, pick a filament from [Spoolman](https://github.com/Donkie/Spoolman) and get a
-rough material price. The owner approves prints on a board and sets the final price, which is paid by TWINT or Swiss
-QR-bill. In English and German.
-
-Built with [Laravel for Go](https://laravel.com/go), React and SQLite.
+A self-hosted web app for everyone whose friends and family keep asking "can you print this for me?". They upload a
+model, pick a filament and see what the material costs. You approve it, set the price and work through a board.
 
 ## Why this exists
 
@@ -14,24 +10,45 @@ a file there, "in blue, please", and nobody knowing what it costs or when it's d
 upload their model, pick a colour and see the material cost, and I have a single board that shows what to print next
 and who still has to pay.
 
-## AI and no guarantee
+## Features
 
-The initial skeleton of this project was made using AI. It comes as it is, without any guarantee, so use it at your own
-risk.
+**Ordering**
 
-## Ideas and contributions
+- Upload a 3MF or STL file, or paste a link to a model. Printables links also show the name and photo.
+- See the model in 3D, in the colours of the chosen filaments.
+- Pick from the filaments that are really there, straight from [Spoolman](https://github.com/Donkie/Spoolman), with up
+  to four for a multicolour model.
+- Get a rough price for filament and electricity right away. Your work and time are added on top.
+- Pick the print up or have it sent, with saved delivery and billing addresses.
+- Order an earlier print again.
 
-Got an idea? Open it in the [Discussions](https://github.com/ser1us/print-jobs/discussions). I'm not accepting pull
-requests for now, so they are turned off. The code is under the MIT license, so feel free to fork it.
+**Running the queue**
 
-## Development
+- A board with drag and drop, from review to picked up or sent.
+- The final price is yours to set, and customers see it before anything is printed.
+- See if there is enough filament for everything in the queue, with a link to search for more in a shop.
+- A printer is suggested by size and number of colours.
+- Comments on each print, so questions don't get lost in a chat.
 
-    cp .env.example .env
-    laravel key:generate
-    laravel migrate
-    laravel dev
+**Getting paid**
 
-All settings are in `.env`, which is never committed. With `APP_ENV=local` you can log in without a password.
+- TWINT, with the amount and message to use.
+- A Swiss QR-bill with everything filled in, to scan with a banking app.
+
+**People and notifications**
+
+- Accounts with a password or passkey. New people wait for your approval, or need an invite link.
+- Other admins can help with the queue.
+- Notifications in the browser, even when the page is closed, and on your phone through Home Assistant.
+- English and German, on computers and phones.
+
+## What to know first
+
+- Prices are in Swiss francs, and the payment options are made for Switzerland.
+- It needs a running Spoolman for the list of filaments.
+- The printers are a Bambu Lab A1 mini and a Snapmaker U1. For others, change `printers/printers.go` and build the image
+  yourself.
+- It doesn't slice models or control printers. You still do that in your slicer.
 
 ## Running it with Docker Compose
 
@@ -175,3 +192,24 @@ Then start it, and open the link in the log to set the owner's password:
 
 [deploy/README.md](deploy/README.md) explains how to prepare Tailscale for the public address, the steps on a UGREEN
 NAS, updates and backups. Both files are also in [deploy](deploy).
+
+## Development
+
+Built with [Laravel for Go](https://laravel.com/go), React and SQLite.
+
+    cp .env.example .env
+    laravel key:generate
+    laravel migrate
+    laravel dev
+
+All settings are in `.env`, which is never committed. With `APP_ENV=local` you can log in without a password.
+
+## Ideas and contributions
+
+Got an idea? Open it in the [Discussions](https://github.com/ser1us/print-jobs/discussions). I'm not accepting pull
+requests for now, so they are turned off. The code is under the MIT license, so feel free to fork it.
+
+## AI and no guarantee
+
+The initial skeleton of this project was made using AI. It comes as it is, without any guarantee, so use it at your own
+risk.

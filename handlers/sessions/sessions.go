@@ -7,6 +7,8 @@ import (
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
+
+	"app/services"
 )
 
 type Login struct {
@@ -23,7 +25,8 @@ func (f *Login) Rules() validation.Rules {
 
 func Create(r *web.Request) *web.Response {
 	return inertia.Render("Login", inertia.Props{
-		"devLogin": config.From(r).App.Env == config.Local,
+		"devLogin":   config.From(r).App.Env == config.Local,
+		"inviteOnly": services.From(r).InviteOnly,
 	})
 }
 

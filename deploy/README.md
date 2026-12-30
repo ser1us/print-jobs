@@ -18,6 +18,8 @@ In the [admin console](https://login.tailscale.com/admin):
 Copy [env.example](env.example) to a file named `.env` and fill it in. These are required: `APP_KEY`, `APP_URL`,
 `TS_AUTHKEY`, `ADMIN_EMAILS` and `SPOOLMAN_URL`.
 
+Set `INVITE_ONLY=true` if only people you invite may create an account.
+
 Keep `.env` private, and keep the same `APP_KEY` for good.
 
 ## 3. Start it
@@ -67,6 +69,7 @@ Delete old copies yourself when you no longer need them.
 - `data` holds the database and the uploads, so include it in the NAS backup.
 - If something doesn't work: `sudo docker compose ps` and `sudo docker compose logs --tail 50 app tailscale`.
 - A new link for a forgotten owner password: `sudo docker compose exec app /app/print-jobs owner:link --reset`
+- After changing `.env`, run `sudo docker compose up -d`. A plain restart keeps the old settings.
 - Other people who forget theirs get a link from an admin, on the People page.
 
 ## Installing from another computer

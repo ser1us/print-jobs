@@ -183,6 +183,8 @@ export const de = {
     'Your unsent drafts': 'Deine noch nicht gesendeten Entwürfe',
     Password: 'Passwort',
     'New here?': 'Neu hier?',
+    'You need an invitation. Ask the person who prints for you to send you a link.':
+        'Du brauchst eine Einladung. Bitte die Person, die für dich druckt, um einen Link.',
     'Create an account': 'Konto erstellen',
     'Forgot your password? Ask the person who prints for you to send you a new link.':
         'Passwort vergessen? Bitte die Person, die für dich druckt, um einen neuen Link.',

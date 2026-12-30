@@ -3,7 +3,7 @@ import { Field, input, primaryButton } from '../components/ui';
 import { useT } from '../lang';
 import AppLayout from '../layouts/AppLayout';
 
-export default function Login({ devLogin }: { devLogin: boolean }) {
+export default function Login({ devLogin, inviteOnly }: { devLogin: boolean; inviteOnly: boolean }) {
     const t = useT();
 
     return (
@@ -45,9 +45,13 @@ export default function Login({ devLogin }: { devLogin: boolean }) {
                 </Form>
                 <p className="text-sm text-stone-600">
                     {t('New here?')}{' '}
-                    <Link href="/register" className="text-teal-800 underline">
-                        {t('Create an account')}
-                    </Link>
+                    {inviteOnly ? (
+                        t('You need an invitation. Ask the person who prints for you to send you a link.')
+                    ) : (
+                        <Link href="/register" className="text-teal-800 underline">
+                            {t('Create an account')}
+                        </Link>
+                    )}
                     <br />
                     {t('Forgot your password? Ask the person who prints for you to send you a new link.')}
                 </p>

@@ -55,6 +55,26 @@ func TestSigningUpAndLoggingIn(t *testing.T) {
 	client.Get("/").AssertRedirect("/waiting")
 }
 
+func TestOnlyInvitedPeopleCanSignUpWhenItIsInviteOnly(t *testing.T) {
+	client := tests.New(t, laraveltest.Env(map[string]string{"INVITE_ONLY": "true"}))
+
+	client.Get("/login").AssertProp("inviteOnly", true)
+	client.Get("/register").AssertRedirect("/login")
+	client.Post("/register", signUp("ada@example.com")).AssertForbidden()
+	client.AssertDatabaseCount("users", 0)
+
+	invite := models.Invite{Email: "ada@example.com"}
+	if err := model.Create(client.Context(), &invite); err != nil {
+		t.Fatal(err)
+	}
+	link, err := links.Invite(client.Context(), &invite)
+	if err != nil {
+		t.Fatal(err)
+	}
+	client.Post(link, signUp("ada@example.com")).AssertRedirect("/")
+	client.AssertDatabaseHas("users", db.Values{"email": "ada@example.com", "access": models.AccessApproved})
+}
+
 func TestNobodyCanSignUpAsTheOwner(t *testing.T) {
 	client := tests.New(t)
 

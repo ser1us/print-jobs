@@ -20,6 +20,7 @@ type Services struct {
 	TwintPhone    string
 	BankAccount   *BankAccount
 	Admins        []string
+	InviteOnly    bool
 }
 
 // BankAccount is where customers pay with a Swiss QR-bill.
@@ -51,6 +52,7 @@ func New(env *config.Env, app *laravel.App) Services {
 		TwintPhone:  env.String("TWINT_PHONE"),
 		BankAccount: bankAccount(env),
 		Admins:      env.List("ADMIN_EMAILS"),
+		InviteOnly:  env.Bool("INVITE_ONLY", false),
 	}
 }
 

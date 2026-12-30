@@ -128,6 +128,8 @@ TS_AUTHKEY=
 
 # The owner's email address, or several with commas in between.
 ADMIN_EMAILS=
+# With true, only people with an invite link can create an account.
+INVITE_ONLY=false
 # The address of Spoolman, as the NAS reaches it. If it runs on the NAS too, use the address of the NAS, not localhost.
 SPOOLMAN_URL=http://192.168.1.10:7912
 

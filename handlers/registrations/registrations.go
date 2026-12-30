@@ -1,6 +1,8 @@
 package registrations
 
 import (
+	"net/http"
+
 	"go.laravel.com/auth"
 	"go.laravel.com/hash"
 	"go.laravel.com/inertia"
@@ -29,11 +31,19 @@ func (f *SignUp) Rules() validation.Rules {
 	)
 }
 
-func Create(*web.Request) *web.Response {
+func Create(r *web.Request) *web.Response {
+	if services.From(r).InviteOnly {
+		return web.RedirectRoute("login")
+	}
+
 	return inertia.Render("Register", inertia.Props{"email": nil})
 }
 
 func Store(r *web.Request) *web.Response {
+	if services.From(r).InviteOnly {
+		return web.Abort(http.StatusForbidden)
+	}
+
 	form, err := r.Validate[SignUp]()
 	if err != nil {
 		return web.Fail(err)

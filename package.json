@@ -25,18 +25,18 @@
         "swissqrbill": "^4.4.4",
         "tailwindcss": "^4.3.3",
         "three": "^0.188.0",
-        "typescript": "^5.9.3",
-        "vite": "npm:@voidzero-dev/vite-plus-core@8.3.8001"
+        "typescript": "^7.1.2",
+        "vite": "npm:@voidzero-dev/vite-plus-core@8.4.5000"
     },
     "devDependencies": {
-        "@types/node": "^22.13.5",
+        "@types/node": "^26.6.12",
         "@types/three": "^0.188.0",
         "concurrently": "^10.0.6",
         "laravel-vite-plugin": "^3.2.0",
-        "vite-plus": "1.8.0"
+        "vite-plus": "1.12.0"
     },
     "overrides": {
-        "vite": "npm:@voidzero-dev/vite-plus-core@8.3.8001"
+        "vite": "npm:@voidzero-dev/vite-plus-core@8.4.5000"
     },
     "engines": {
         "node": "^22.18.0 || ^24.11.0 || >=26.0.0"

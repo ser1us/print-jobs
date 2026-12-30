@@ -5,6 +5,7 @@ import { Comments } from '../../components/Comments';
 import { Field, input, primaryButton, PrinterSelect, StatusBadge, Swatch } from '../../components/ui';
 import { StockNote } from '../../components/StockNote';
 import { Rich, useLocale, useT } from '../../lang';
+import { Tracking } from '../../components/Tracking';
 import AppLayout from '../../layouts/AppLayout';
 import type { PushSettings } from '../../push';
 import type { Address, AddressKind, PostalAddress } from '../../types/address';
@@ -12,13 +13,17 @@ import {
     aheadText,
     francs,
     misfit,
+    deliveryFee,
     needsFilament,
+    priceValues,
+    trackingPattern,
     printSlots,
     statusLabel,
     uniqueFilaments,
     type BankAccount,
     type Comment,
     type Estimate,
+    type DeliveryFee,
     type FilamentOption,
     type Print,
     type Printer,
@@ -34,6 +39,7 @@ interface Props {
     twintPhone: string;
     bankAccount?: BankAccount | null;
     printers: Printer[];
+    deliveryFees: DeliveryFee[];
     stock?: Stock;
     /** How many prints come first, while this one waits. */
     ahead?: number;
@@ -53,7 +59,7 @@ function estimateRappen(estimate: Estimate, quantity: number): number {
 }
 
 export default function Show(props: Props) {
-    const { print, filaments, twintPhone, bankAccount, printers, stock } = props;
+    const { print, filaments, twintPhone, bankAccount, printers, deliveryFees, stock } = props;
     const t = useT();
     const { auth } = usePage<{ auth: { admin: boolean; user: { email: string } } }>().props;
     const slots = printSlots(print);
@@ -129,6 +135,7 @@ export default function Show(props: Props) {
                             print={print}
                             filaments={filaments}
                             printers={printers}
+                            deliveryFees={deliveryFees}
                             addresses={props.addresses ?? []}
                             lastDelivery={props.lastDelivery}
                             lastBilling={props.lastBilling}
@@ -178,7 +185,7 @@ export default function Show(props: Props) {
                                 <span className="font-medium">{t('Printer')}</span>
                                 <PrinterSelect print={print} printers={printers} stock={stock} />
                             </div>
-                            <ReviewForm key={print.status} print={print} />
+                            <ReviewForm deliveryFees={deliveryFees} key={print.status} print={print} />
                         </>
                     )}
                 </div>
@@ -237,6 +244,7 @@ function SubmitForm({
     print,
     filaments,
     printers,
+    deliveryFees,
     addresses,
     lastDelivery,
     lastBilling,
@@ -247,6 +255,7 @@ function SubmitForm({
     print: Print;
     filaments: FilamentOption[] | null;
     printers: Printer[];
+    deliveryFees: DeliveryFee[];
     addresses: Address[];
     lastDelivery?: PostalAddress | null;
     lastBilling?: PostalAddress | null;
@@ -287,6 +296,8 @@ function SubmitForm({
     const most = Math.max(0, ...printers.map((printer) => printer.colors));
     const tooMany = most > 0 && new Set(picked.filter((id) => id > 0)).size > most;
     const total = complete ? totalEstimate(chosen, slots) : null;
+    const delivery = addresses.find((address) => address.id === data.delivery_address_id);
+    const postage = delivery && total ? deliveryFee(deliveryFees, delivery.country, total.grams * data.quantity) : null;
     const fits = printers.length === 0 || printers.some((printer) => misfit(print, printer, picked) === null);
     const fitsAlone = printers.some((printer) => misfit(print, printer, []) === null);
 
@@ -464,11 +475,14 @@ function SubmitForm({
                         </p>
                         <p className="font-medium">
                             {t(
-                                data.delivery_address_id === null
+                                data.delivery_address_id === null || postage !== null
                                     ? 'This is only a rough cost for filament and electricity. Work and time are added on top.'
                                     : 'This is only a rough cost for filament and electricity. Work, time and postage are added on top.',
                             )}
                         </p>
+                        {postage !== null && (
+                            <p className="font-medium">{t('Delivery is about :price.', { price: francs(postage) })}</p>
+                        )}
                         <p className="text-stone-600">
                             {t(
                                 "Roughly :grams g of filament and :hours h of printing. You'll get the final price before anything is printed.",
@@ -576,6 +590,14 @@ function Summary({ print, twintPhone, bankAccount, admin, ahead }: SummaryProps)
                 <dd>{print.quantity}</dd>
                 <dt className="text-stone-600">{t('Delivery')}</dt>
                 <dd>{print.delivery_address ? <AddressLines address={print.delivery_address} /> : t('Pickup')}</dd>
+                {print.tracking_code && (
+                    <>
+                        <dt className="text-stone-600">{t('Tracking number')}</dt>
+                        <dd>
+                            <Tracking code={print.tracking_code} />
+                        </dd>
+                    </>
+                )}
                 {print.billing_address && (
                     <>
                         <dt className="text-stone-600">{t('Billing address')}</dt>
@@ -614,7 +636,14 @@ function Summary({ print, twintPhone, bankAccount, admin, ahead }: SummaryProps)
                     </>
                 )}
                 <dt className="text-stone-600">{t('Final price')}</dt>
-                <dd className="font-semibold">{price === null ? t('Not set yet') : francs(price)}</dd>
+                <dd>
+                    <span className="font-semibold">{price === null ? t('Not set yet') : francs(price)}</span>
+                    {price !== null && !!print.delivery_rappen && (
+                        <span className="block text-stone-600">
+                            {t('with :price for delivery', { price: francs(print.delivery_rappen) })}
+                        </span>
+                    )}
+                </dd>
             </dl>
             {price !== null && price > 0 && print.status !== 'declined' && (
                 <div className="flex flex-col gap-4 rounded-md bg-stone-100 p-4 text-sm">
@@ -651,8 +680,9 @@ function Summary({ print, twintPhone, bankAccount, admin, ahead }: SummaryProps)
     );
 }
 
-function ReviewForm({ print }: { print: Print }) {
+function ReviewForm({ print, deliveryFees }: { print: Print; deliveryFees: DeliveryFee[] }) {
     const t = useT();
+    const values = priceValues(print, deliveryFees);
 
     return (
         <Form
@@ -675,13 +705,16 @@ function ReviewForm({ print }: { print: Print }) {
                             )}
                         </select>
                     </Field>
-                    <Field label={t('Final price (CHF)')} error={errors.price}>
+                    <Field
+                        label={t(print.delivery_address ? 'Price without delivery (CHF)' : 'Final price (CHF)')}
+                        error={errors.price}
+                    >
                         <input
                             name="price"
                             type="number"
                             min={0}
                             step={0.05}
-                            defaultValue={print.price_rappen === null ? '' : (print.price_rappen / 100).toFixed(2)}
+                            defaultValue={values.price}
                             className={input}
                         />
                         {print.estimate_rappen !== null && (
@@ -691,8 +724,33 @@ function ReviewForm({ print }: { print: Print }) {
                                 })}
                             </span>
                         )}
-                        {print.delivery_address && <span className="text-stone-600">{t('Add the postage too.')}</span>}
                     </Field>
+                    {print.delivery_address && (
+                        <Field label={t('Delivery (CHF)')} error={errors.delivery}>
+                            <input
+                                name="delivery"
+                                type="number"
+                                min={0}
+                                max={1000}
+                                step={0.05}
+                                defaultValue={values.delivery}
+                                className={input}
+                            />
+                        </Field>
+                    )}
+                    {print.delivery_address && (
+                        <Field label={t('Tracking number (optional)')} error={errors.tracking_code}>
+                            <input
+                                name="tracking_code"
+                                pattern={trackingPattern}
+                                title={t('The number on the parcel label, like 99.00.123456.12345678')}
+                                placeholder="99.00.123456.12345678"
+                                autoComplete="off"
+                                defaultValue={print.tracking_code ?? ''}
+                                className={input}
+                            />
+                        </Field>
+                    )}
                     <Field label={t('Reason, if declined (the customer sees this)')} error={errors.reason}>
                         <textarea
                             name="reason"

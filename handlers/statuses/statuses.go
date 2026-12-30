@@ -1,8 +1,6 @@
 package statuses
 
 import (
-	"math"
-
 	"go.laravel.com/auth"
 	"go.laravel.com/lang"
 	"go.laravel.com/model"
@@ -17,13 +15,18 @@ import (
 type UpdateStatus struct {
 	Status models.PrintStatus `json:"status"`
 	Price  *float64           `json:"price"`
-	Reason *string            `json:"reason"`
+	// Delivery is added to the price.
+	Delivery     *float64 `json:"delivery"`
+	TrackingCode *string  `json:"tracking_code"`
+	Reason       *string  `json:"reason"`
 }
 
 func (f *UpdateStatus) Rules() validation.Rules {
 	return validation.For(f,
 		rule.Field(&f.Status, rule.Required, rule.In(models.ReviewStatuses...)),
 		rule.Field(&f.Price, rule.Min(0), rule.Max(10000)),
+		rule.Field(&f.Delivery, rule.Min(0), rule.Max(1000)),
+		rule.Field(&f.TrackingCode, rule.Regex(`^[A-Za-z0-9. ]{8,40}$`)),
 		rule.Field(&f.Reason, rule.Max(1000)),
 	)
 }
@@ -42,10 +45,13 @@ func Update(r *web.Request) *web.Response {
 	}
 
 	if form.Price != nil {
-		print.PriceRappen = new(int64(math.Round(*form.Price * 100)))
+		print.SetPrice(*form.Price, form.Delivery)
 	}
 	if print.PriceRappen == nil && form.Status.NeedsPrice() {
 		return web.Invalid("price", lang.Get(r, "Set the final price first."))
+	}
+	if form.TrackingCode != nil {
+		print.Track(*form.TrackingCode)
 	}
 	before := print.Status
 	print.MoveTo(form.Status, form.Reason)

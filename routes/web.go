@@ -15,6 +15,7 @@ import (
 	"app/handlers/admins"
 	"app/handlers/commentreads"
 	"app/handlers/comments"
+	"app/handlers/deliveryfees"
 	"app/handlers/devsessions"
 	"app/handlers/invitations"
 	"app/handlers/invites"
@@ -80,6 +81,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Put("/account/password", account.SetPassword)
 		route.Post("/account/passkeys/options", passkeys.Create)
 		route.Post("/account/passkeys", passkeys.Store)
+		route.Put("/account/passkeys/{passkey}", passkeys.Update)
 		route.Delete("/account/passkeys/{passkey}", passkeys.Destroy)
 	})
 
@@ -121,6 +123,10 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Post("/printers", printers.Store)
 		route.Put("/printers/{printer}", printers.Update)
 		route.Delete("/printers/{printer}", printers.Destroy)
+		route.Get("/delivery-fees", deliveryfees.Index)
+		route.Post("/delivery-fees", deliveryfees.Store)
+		route.Put("/delivery-fees/{delivery_fee}", deliveryfees.Update)
+		route.Delete("/delivery-fees/{delivery_fee}", deliveryfees.Destroy)
 		route.Post("/invites", invites.Store)
 		route.Delete("/invites/{invite}", invites.Destroy)
 	})

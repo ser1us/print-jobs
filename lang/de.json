@@ -192,6 +192,7 @@
     "The provided password is incorrect.": "Das eingegebene Passwort ist falsch.",
     "The provided two-factor authentication code was invalid.": "Der Code für die Zwei-Faktor-Anmeldung ist ungültig.",
     "The selected :attribute is invalid.": "Die Auswahl für «:attribute» ist ungültig.",
+    "There is already a fee for this weight.": "Für dieses Gewicht gibt es schon eine Gebühr.",
     "There's nothing left to pay.": "Es ist nichts mehr offen.",
     "These credentials do not match our records.": "Diese Anmeldedaten sind uns nicht bekannt.",
     "This address is gone. Pick another one.": "Diese Adresse gibt es nicht mehr. Wähle eine andere.",

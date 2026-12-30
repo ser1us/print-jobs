@@ -55,15 +55,26 @@ export interface Print {
     filaments: (Filament & { grams: number })[] | null;
     printer_id: number | null;
     estimate_rappen: number | null;
+    /** All that the customer pays, with the delivery. */
     price_rappen: number | null;
+    delivery_rappen: number | null;
     decline_reason: string | null;
     /** Null when the customer picks the print up. */
     delivery_address: PostalAddress | null;
     billing_address: PostalAddress | null;
+    /** Swiss Post's number of the parcel. */
+    tracking_code: string | null;
     paid_at: string | null;
     user?: { name: string; email: string };
     /** Only in lists. */
     comments_count?: number;
+}
+
+export interface DeliveryFee {
+    id: number;
+    zone: 'domestic' | 'abroad';
+    max_grams: number;
+    rappen: number;
 }
 
 export interface Comment {
@@ -157,6 +168,34 @@ export function aheadText(t: Translate, ahead: number): string {
 export function francs(rappen: number): string {
     return `CHF ${(rappen / 100).toFixed(2)}`;
 }
+
+const packagingGrams = 250;
+
+/** What sending this many grams of prints costs, or null when no fee covers it. */
+export function deliveryFee(fees: DeliveryFee[], country: string, grams: number): number | null {
+    if (grams <= 0) return null;
+    const zone = country === 'CH' || country === 'LI' ? 'domestic' : 'abroad';
+    const fitting = fees.filter((fee) => fee.zone === zone && fee.max_grams >= grams + packagingGrams);
+
+    return fitting.sort((a, b) => a.max_grams - b.max_grams)[0]?.rappen ?? null;
+}
+
+/** The price and delivery of a print as form values, with the usual fee until a price is set. */
+export function priceValues(print: Print, fees: DeliveryFee[]): { price: string; delivery: string } {
+    const grams = print.filaments?.reduce((sum, filament) => sum + filament.grams, 0) ?? 0;
+    const address = print.delivery_address;
+    const usual = address && print.price_rappen === null ? deliveryFee(fees, address.country, grams) : null;
+    const delivery = print.delivery_rappen ?? usual;
+
+    return {
+        price:
+            print.price_rappen === null ? '' : ((print.price_rappen - (print.delivery_rappen ?? 0)) / 100).toFixed(2),
+        delivery: delivery === null ? '' : (delivery / 100).toFixed(2),
+    };
+}
+
+/** Matches what the server accepts as a tracking number. */
+export const trackingPattern = '[A-Za-z0-9. ]{8,40}';
 
 export function printSlots(print: Print): Slot[] {
     return print.geometry?.slots?.length ? print.geometry.slots : [{ color: '', triangles: 0, share: 1 }];

@@ -5,12 +5,16 @@ import { Debts } from '../../components/Debts';
 import { UnreadComments } from '../../components/UnreadComments';
 import { StockNote } from '../../components/StockNote';
 import { useT, type Text } from '../../lang';
+import { trackingUrl } from '../../components/Tracking';
 import AppLayout from '../../layouts/AppLayout';
 import {
     francs,
     needsFilament,
+    priceValues,
+    trackingPattern,
     uniqueFilaments,
     type Debt,
+    type DeliveryFee,
     type PaidYear,
     type Print,
     type Printer,
@@ -88,13 +92,14 @@ interface Props {
     prints: Print[];
     drafts: Print[];
     printers: Printer[];
+    deliveryFees: DeliveryFee[];
     unread: UnreadComment[];
     debts: Debt[];
     paid: PaidYear;
     stock?: Stock;
 }
 
-export default function Board({ prints, drafts, printers, unread, debts, paid, stock }: Props) {
+export default function Board({ prints, drafts, printers, deliveryFees, unread, debts, paid, stock }: Props) {
     const t = useT();
     const [moving, setMoving] = useState<{ id: number; change: Partial<Print> } | null>(null);
     const [dragged, setDragged] = useState<number | null>(null);
@@ -105,13 +110,21 @@ export default function Board({ prints, drafts, printers, unread, debts, paid, s
     const dialog = useRef<HTMLDialogElement>(null);
     const [pricing, setPricing] = useState<{ print: Print; status: PrintStatus } | null>(null);
     const [price, setPrice] = useState('');
+    const [delivery, setDelivery] = useState('');
     const priceDialog = useRef<HTMLDialogElement>(null);
+    const [sending, setSending] = useState<Print | null>(null);
+    const [trackingCode, setTrackingCode] = useState('');
+    const sendDialog = useRef<HTMLDialogElement>(null);
     usePoll(30_000, { only: ['prints', 'stock', 'unread', 'debts', 'paid', 'auth'] });
 
     const held = prints.find((print) => print.id === dragged);
     const shown = prints.map((print) => (print.id === moving?.id ? { ...print, ...moving.change } : print));
 
-    function move(id: number, status: PrintStatus, details: { reason?: string; price?: string } = {}) {
+    function move(
+        id: number,
+        status: PrintStatus,
+        details: { reason?: string; price?: string; delivery?: string; tracking_code?: string } = {},
+    ) {
         setError('');
         setMoving({ id, change: { status } });
         router.put(
@@ -157,12 +170,21 @@ export default function Board({ prints, drafts, printers, unread, debts, paid, s
         const undecided = print.status === 'submitted' || print.status === 'declined';
         if (status === 'declined') askToDecline(print);
         else if (status !== 'submitted' && (undecided || print.price_rappen === null)) askForPrice(print, status);
+        else if (status === 'collected' && print.delivery_address && !print.tracking_code) askForTracking(print);
         else move(print.id, status);
+    }
+
+    function askForTracking(print: Print) {
+        setSending(print);
+        setTrackingCode('');
+        sendDialog.current?.showModal();
     }
 
     function askForPrice(print: Print, status: PrintStatus) {
         setPricing({ print, status });
-        setPrice(print.price_rappen === null ? '' : (print.price_rappen / 100).toFixed(2));
+        const values = priceValues(print, deliveryFees);
+        setPrice(values.price);
+        setDelivery(values.delivery);
         priceDialog.current?.showModal();
     }
 
@@ -379,19 +401,67 @@ export default function Board({ prints, drafts, printers, unread, debts, paid, s
                 </form>
             </dialog>
             <dialog
+                ref={sendDialog}
+                aria-labelledby="send-title"
+                className="m-auto w-full max-w-md rounded-lg p-6 backdrop:bg-black/40"
+            >
+                <form
+                    method="dialog"
+                    onSubmit={() =>
+                        sending && move(sending.id, 'collected', trackingCode ? { tracking_code: trackingCode } : {})
+                    }
+                    className="flex flex-col gap-4"
+                >
+                    <h2 id="send-title" className="font-semibold break-words">
+                        {t('“:title” is sent', { title: sending?.title ?? '' })}
+                    </h2>
+                    <Field label={t('Tracking number (optional)')}>
+                        <input
+                            pattern={trackingPattern}
+                            title={t('The number on the parcel label, like 99.00.123456.12345678')}
+                            placeholder="99.00.123456.12345678"
+                            autoComplete="off"
+                            value={trackingCode}
+                            onChange={(event) => setTrackingCode(event.target.value)}
+                            className={input}
+                        />
+                    </Field>
+                    <p className="text-sm text-stone-600">
+                        {t('The customer can then follow the parcel. You can also add the number later.')}
+                    </p>
+                    <div className="flex justify-end gap-3">
+                        <button type="button" onClick={() => sendDialog.current?.close()} className={smallButton}>
+                            {t('Cancel')}
+                        </button>
+                        <button className={primaryButton}>{t('Save and move')}</button>
+                    </div>
+                </form>
+            </dialog>
+            <dialog
                 ref={priceDialog}
                 aria-labelledby="price-title"
                 className="m-auto w-full max-w-md rounded-lg p-6 backdrop:bg-black/40"
             >
                 <form
                     method="dialog"
-                    onSubmit={() => pricing && move(pricing.print.id, pricing.status, { price })}
+                    onSubmit={() =>
+                        pricing &&
+                        move(
+                            pricing.print.id,
+                            pricing.status,
+                            pricing.print.delivery_address ? { price, delivery } : { price },
+                        )
+                    }
                     className="flex flex-col gap-4"
                 >
                     <h2 id="price-title" className="font-semibold break-words">
                         {t('Final price for “:title”', { title: pricing?.print.title ?? '' })}
                     </h2>
-                    <Field label={t('Final price (CHF)')}>
+                    <Field
+                        label={t(
+                            pricing?.print.delivery_address ? 'Price without delivery (CHF)' : 'Final price (CHF)',
+                        )}
+                    >
                         <input
                             type="number"
                             min={0}
@@ -403,13 +473,38 @@ export default function Board({ prints, drafts, printers, unread, debts, paid, s
                             className={input}
                         />
                     </Field>
+                    {pricing?.print.delivery_address && (
+                        <>
+                            <Field label={t('Delivery (CHF)')}>
+                                <input
+                                    type="number"
+                                    min={0}
+                                    max={1000}
+                                    step={0.05}
+                                    required
+                                    value={delivery}
+                                    onChange={(event) => setDelivery(event.target.value)}
+                                    className={input}
+                                />
+                            </Field>
+                            <p className="text-sm">
+                                <strong>
+                                    {t('Together :price', {
+                                        price: francs(Math.round((Number(price) + Number(delivery)) * 100)),
+                                    })}
+                                </strong>{' '}
+                                <span className="text-stone-600">
+                                    {t('Sending several prints in one parcel? Then enter 0 for the others.')}
+                                </span>
+                            </p>
+                        </>
+                    )}
                     <p className="text-sm text-stone-600">
                         {pricing && pricing.print.estimate_rappen !== null
                             ? t('Material is about :price. Add your work and time.', {
                                   price: francs(pricing.print.estimate_rappen),
                               })
                             : t('There is no material estimate for this print.')}{' '}
-                        {pricing?.print.delivery_address && `${t('Add the postage too.')} `}
                         {t('The customer sees this price and can pay it right away.')}
                     </p>
                     <div className="flex justify-end gap-3">
@@ -465,6 +560,17 @@ function Card({ print, stock, unread }: { print: Print; stock?: Stock; unread: n
                 <p className="break-words">
                     {t('Send to :town', { town: `${print.delivery_address.zip} ${print.delivery_address.city}` })}
                 </p>
+            )}
+            {print.tracking_code && (
+                <a
+                    href={trackingUrl(print.tracking_code)}
+                    target="_blank"
+                    rel="noreferrer"
+                    draggable={false}
+                    className="self-start text-teal-800 underline"
+                >
+                    {t('Track with Swiss Post')}
+                </a>
             )}
             {!!print.comments_count && (
                 <p className="text-teal-800">

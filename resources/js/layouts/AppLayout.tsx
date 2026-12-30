@@ -86,6 +86,7 @@ function AdminNav({ pending }: { pending: number }) {
     const links = [
         { href: '/', label: t('Board'), current: path === '/' || path.startsWith('/prints') },
         { href: '/printers', label: t('Printers'), current: path === '/printers' },
+        { href: '/delivery-fees', label: t('Delivery fees'), current: path === '/delivery-fees' },
         { href: '/people', label: t('People'), current: path === '/people', badge: pending },
     ];
 

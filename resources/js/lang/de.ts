@@ -255,7 +255,6 @@ export const de = {
     'Work, time and postage are added on top.': 'Arbeit, Zeit und Porto kommen noch dazu.',
     Delivery: 'Lieferung',
     Pickup: 'Abholung',
-    'Add the postage too.': 'Rechne auch das Porto dazu.',
     'Ready to send': 'Versandbereit',
     Sent: 'Verschickt',
     'Send to :town': 'Senden nach :town',
@@ -319,4 +318,35 @@ export const de = {
     'Serial number (optional)': 'Seriennummer (optional)',
     'Only for printers that OpenSpoolman watches. The board then shows which spool is loaded.':
         'Nur für Drucker, die OpenSpoolman überwacht. Das Board zeigt dann, welche Spule eingelegt ist.',
+    Rename: 'Umbenennen',
+    'Price without delivery (CHF)': 'Preis ohne Lieferung (CHF)',
+    'Delivery (CHF)': 'Lieferung (CHF)',
+    'Together :price': 'Zusammen :price',
+    'Sending several prints in one parcel? Then enter 0 for the others.':
+        'Verschickst du mehrere Drucke in einem Paket? Dann gib bei den anderen 0 ein.',
+    'Delivery is about :price.': 'Die Lieferung kostet etwa :price.',
+    'with :price for delivery': 'davon :price für die Lieferung',
+    'Delivery fees': 'Liefergebühren',
+    'Switzerland and Liechtenstein': 'Schweiz und Liechtenstein',
+    Abroad: 'Ausland',
+    'No fees yet. You enter the delivery yourself when you set a price.':
+        'Noch keine Gebühren. Du gibst die Lieferung selbst ein, wenn du einen Preis festlegst.',
+    'The fee is suggested when you set the price of a print that is sent. The weight is that of the print and 250 g of packaging.':
+        'Die Gebühr wird vorgeschlagen, wenn du den Preis für einen Druck festlegst, der verschickt wird. Als Gewicht zählen der Druck und 250 g Verpackung.',
+    'up to :weight kg': 'bis :weight kg',
+    'Add fee': 'Gebühr hinzufügen',
+    'Edit fee': 'Gebühr bearbeiten',
+    'Up to (kg)': 'Bis (kg)',
+    'Price (CHF)': 'Preis (CHF)',
+    Destination: 'Ziel',
+    'Remove this fee?': 'Diese Gebühr entfernen?',
+    'Track with Swiss Post': 'Bei der Post verfolgen',
+    Copy: 'Kopieren',
+    '“:title” is sent': '«:title» ist verschickt',
+    'Tracking number': 'Sendungsnummer',
+    'Tracking number (optional)': 'Sendungsnummer (optional)',
+    'The number on the parcel label, like 99.00.123456.12345678':
+        'Die Nummer auf der Paketetikette, zum Beispiel 99.00.123456.12345678',
+    'The customer can then follow the parcel. You can also add the number later.':
+        'So kann die Kundschaft das Paket verfolgen. Du kannst die Nummer auch später hinzufügen.',
 } as const;

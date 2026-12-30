@@ -11,6 +11,9 @@ import { addPasskey } from '../passkeys';
 import type { PushSettings } from '../push';
 import type { Address } from '../types/address';
 
+const smallButton =
+    'cursor-pointer rounded-md border border-stone-300 bg-white px-2.5 py-1 text-xs font-medium hover:bg-stone-100';
+
 type Passkey = { id: number; name: string; created_at: string; last_used_at: string | null };
 
 export default function Account({
@@ -23,8 +26,6 @@ export default function Account({
     push: PushSettings;
 }) {
     const t = useT();
-    const locale = useLocale();
-    const day = (time: string) => new Date(time).toLocaleDateString(locale === 'de' ? 'de-CH' : 'en-GB');
     const { user } = usePage<{ auth: { user: { name: string; email: string } } }>().props.auth;
 
     return (
@@ -73,28 +74,7 @@ export default function Account({
                         {passkeys.length > 0 && (
                             <ul className="flex flex-col gap-3 text-sm">
                                 {passkeys.map((passkey) => (
-                                    <li key={passkey.id} className="flex items-center justify-between gap-3">
-                                        <span>
-                                            <span className="block font-medium">{passkey.name}</span>
-                                            <span className="text-stone-600">
-                                                {passkey.last_used_at
-                                                    ? t('Last used on :date', { date: day(passkey.last_used_at) })
-                                                    : t('Added on :date', { date: day(passkey.created_at) })}
-                                            </span>
-                                        </span>
-                                        <Link
-                                            href={`/account/passkeys/${passkey.id}`}
-                                            method="delete"
-                                            as="button"
-                                            preserveScroll
-                                            onBefore={() =>
-                                                confirm(t('Remove this passkey? You can no longer log in with it.'))
-                                            }
-                                            className="cursor-pointer rounded-md border border-stone-300 bg-white px-2.5 py-1 text-xs font-medium hover:bg-stone-100"
-                                        >
-                                            {t('Remove')}
-                                        </Link>
-                                    </li>
+                                    <PasskeyRow key={passkey.id} passkey={passkey} />
                                 ))}
                             </ul>
                         )}
@@ -120,6 +100,79 @@ function Section({ title, text, children }: { title: string; text: string; child
             </div>
             <div className="flex min-w-0 flex-col gap-6">{children}</div>
         </section>
+    );
+}
+
+function PasskeyRow({ passkey }: { passkey: Passkey }) {
+    const t = useT();
+    const locale = useLocale();
+    const day = (time: string) => new Date(time).toLocaleDateString(locale === 'de' ? 'de-CH' : 'en-GB');
+    const [renaming, setRenaming] = useState(false);
+
+    if (renaming) {
+        return (
+            <li>
+                <Form
+                    action={`/account/passkeys/${passkey.id}`}
+                    method="put"
+                    options={{ preserveScroll: true }}
+                    onSuccess={() => setRenaming(false)}
+                    className="flex max-w-sm flex-col gap-3"
+                >
+                    {({ errors, processing }) => (
+                        <>
+                            <Field label={t('Name')} error={errors.name}>
+                                <input
+                                    name="name"
+                                    maxLength={50}
+                                    required
+                                    autoFocus
+                                    autoComplete="off"
+                                    defaultValue={passkey.name}
+                                    className={input}
+                                />
+                            </Field>
+                            <span className="flex gap-2">
+                                <button disabled={processing} className={smallButton}>
+                                    {t('Save')}
+                                </button>
+                                <button type="button" onClick={() => setRenaming(false)} className={smallButton}>
+                                    {t('Cancel')}
+                                </button>
+                            </span>
+                        </>
+                    )}
+                </Form>
+            </li>
+        );
+    }
+
+    return (
+        <li className="flex items-start justify-between gap-3">
+            <span className="min-w-0 break-words">
+                <span className="block font-medium">{passkey.name}</span>
+                <span className="text-stone-600">
+                    {passkey.last_used_at
+                        ? t('Last used on :date', { date: day(passkey.last_used_at) })
+                        : t('Added on :date', { date: day(passkey.created_at) })}
+                </span>
+            </span>
+            <span className="flex shrink-0 gap-2">
+                <button type="button" onClick={() => setRenaming(true)} className={smallButton}>
+                    {t('Rename')}
+                </button>
+                <Link
+                    href={`/account/passkeys/${passkey.id}`}
+                    method="delete"
+                    as="button"
+                    preserveScroll
+                    onBefore={() => confirm(t('Remove this passkey? You can no longer log in with it.'))}
+                    className={smallButton}
+                >
+                    {t('Remove')}
+                </Link>
+            </span>
+        </li>
     );
 }
 

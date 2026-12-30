@@ -1,6 +1,7 @@
-import { Head, Link, usePage } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import { useEffect, type ReactNode } from 'react';
 import { useLocale, useT } from '../lang';
+import { currentEndpoint } from '../push';
 
 interface SharedProps {
     [key: string]: unknown;
@@ -54,14 +55,9 @@ export default function AppLayout({
                                     <span className="sm:hidden">{t('Account')}</span>
                                     <span className="hidden sm:inline">{props.auth.admin && ` (${t('admin')})`}</span>
                                 </Link>
-                                <Link
-                                    href="/logout"
-                                    method="post"
-                                    as="button"
-                                    className="cursor-pointer hover:underline"
-                                >
+                                <button type="button" onClick={logOut} className="cursor-pointer hover:underline">
                                     {t('Log out')}
-                                </Link>
+                                </button>
                             </>
                         )}
                         <LanguageSwitcher />
@@ -78,6 +74,10 @@ export default function AppLayout({
             </main>
         </div>
     );
+}
+
+async function logOut() {
+    router.post('/logout', { push_endpoint: await currentEndpoint().catch(() => null) });
 }
 
 const languages = [

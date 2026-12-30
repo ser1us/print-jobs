@@ -12,6 +12,7 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/actions"
 	"app/models"
 )
 
@@ -47,6 +48,7 @@ func Update(r *web.Request) *web.Response {
 		return web.Invalid("price", lang.Get(r, "Set the final price before accepting this print."))
 	}
 
+	before := print.Status
 	print.MoveTo(form.Status, form.Reason)
 	print.PriceRappen = nil
 	if form.Price != nil {
@@ -61,6 +63,7 @@ func Update(r *web.Request) *web.Response {
 	if err := model.Save(r, &print); err != nil {
 		return web.Fail(err)
 	}
+	actions.TellCustomer(r, &print, before)
 
 	inertia.Flash(r, "status", lang.Get(r, "Saved."))
 

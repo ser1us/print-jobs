@@ -2,6 +2,7 @@ package models
 
 import (
 	"context"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -80,6 +81,20 @@ func OwnerLocale(ctx context.Context) string {
 	}
 
 	return config.From(ctx).App.Locale
+}
+
+// Admins returns everyone who may review prints.
+func Admins(ctx context.Context) ([]User, error) {
+	query := model.Query[User]().WhereEq("is_admin", true)
+	for _, email := range services.From(ctx).Admins {
+		query = query.OrWhereEq("email", strings.ToLower(strings.TrimSpace(email)))
+	}
+	users, err := query.Get(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	return slices.DeleteFunc(users, func(user User) bool { return !IsAdmin(ctx, &user) }), nil
 }
 
 func IsAdmin(ctx context.Context, user *User) bool {

@@ -54,12 +54,17 @@ type Print struct {
 	EstimateRappen *int64                    `json:"estimate_rappen"`
 	PriceRappen    *int64                    `json:"price_rappen"`
 	DeclineReason  *string                   `json:"decline_reason"`
-	SubmittedAt    *time.Time                `json:"submitted_at"`
-	PaidAt         *time.Time                `json:"paid_at"`
-	CreatedAt      time.Time                 `json:"created_at"`
-	UpdatedAt      time.Time                 `json:"updated_at"`
+	// DeliveryAddress is nil when the customer picks the print up.
+	DeliveryAddress *db.JSON[PrintAddress] `json:"delivery_address"`
+	BillingAddress  *db.JSON[PrintAddress] `json:"billing_address"`
+	SubmittedAt     *time.Time             `json:"submitted_at"`
+	PaidAt          *time.Time             `json:"paid_at"`
+	CreatedAt       time.Time              `json:"created_at"`
+	UpdatedAt       time.Time              `json:"updated_at"`
 
-	User *User `json:"user,omitzero" model:"belongs_to"`
+	User          *User     `json:"user,omitzero" model:"belongs_to"`
+	Comments      []Comment `json:"-" model:"has_many"`
+	CommentsCount *int      `json:"comments_count,omitzero" model:"count"`
 }
 
 // PrintGeometry describes one copy, in millimetres.

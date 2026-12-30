@@ -2,12 +2,14 @@ import { useEffect, useState } from 'react';
 import { SwissQRCode } from 'swissqrbill/svg';
 import { formatIBAN } from 'swissqrbill/utils';
 import { Rich, useT } from '../lang';
+import type { PostalAddress } from '../types/address';
 import { francs, type BankAccount } from '../types/print';
 
 interface Props {
     printId: number;
     rappen: number;
     account: BankAccount;
+    payer: PostalAddress | null;
     admin: boolean;
 }
 
@@ -18,10 +20,11 @@ interface Bill {
     rappen: number;
     message: string;
     account: BankAccount;
+    payer: PostalAddress | null;
 }
 
 /** Draws the code as a PNG, because banking apps can open a saved picture but not an SVG. */
-async function draw({ rappen, message, account }: Bill): Promise<string> {
+async function draw({ rappen, message, account, payer }: Bill): Promise<string> {
     const code = new SwissQRCode({
         currency: 'CHF',
         amount: rappen / 100,
@@ -35,6 +38,16 @@ async function draw({ rappen, message, account }: Bill): Promise<string> {
             city: account.city,
             country: 'CH',
         },
+        debtor: payer
+            ? {
+                  name: payer.name,
+                  address: payer.street,
+                  buildingNumber: payer.house_number || undefined,
+                  zip: payer.zip,
+                  city: payer.city,
+                  country: payer.country,
+              }
+            : undefined,
     });
     code.element.setAttribute('shape-rendering', 'crispEdges');
 
@@ -52,16 +65,25 @@ async function draw({ rappen, message, account }: Bill): Promise<string> {
     return canvas.toDataURL('image/png');
 }
 
-export default function QrBill({ printId, rappen, account, admin }: Props) {
+export default function QrBill({ printId, rappen, account, payer, admin }: Props) {
     const t = useT();
     const message = t('Print :id', { id: printId });
     const [picture, setPicture] = useState('');
     const [problem, setProblem] = useState('');
     const { iban, name, street, house_number, zip, city } = account;
+    // The page refreshes itself, so compare the content and not the object.
+    const payerJson = JSON.stringify(payer);
 
     useEffect(() => {
         let current = true;
-        draw({ rappen, message, account: { iban, name, street, house_number, zip, city } }).then(
+        const bill = { rappen, message, account: { iban, name, street, house_number, zip, city } };
+        // The payer is optional on a QR-bill, so an address it can't hold mustn't stop the payment.
+        const debtor = JSON.parse(payerJson) as PostalAddress | null;
+        const drawn = draw({ ...bill, payer: debtor }).catch((error: Error) => {
+            if (!debtor) throw error;
+            return draw({ ...bill, payer: null });
+        });
+        drawn.then(
             (url) => {
                 if (!current) return;
                 setPicture(url);
@@ -73,7 +95,7 @@ export default function QrBill({ printId, rappen, account, admin }: Props) {
         return () => {
             current = false;
         };
-    }, [message, rappen, iban, name, street, house_number, zip, city]);
+    }, [message, rappen, iban, name, street, house_number, zip, city, payerJson]);
 
     if (problem) {
         return admin ? (

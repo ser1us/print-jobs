@@ -10,6 +10,7 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/actions"
 	"app/models"
 )
 
@@ -46,10 +47,12 @@ func Update(r *web.Request) *web.Response {
 	if print.PriceRappen == nil && form.Status.NeedsPrice() {
 		return web.Invalid("price", lang.Get(r, "Set the final price first."))
 	}
+	before := print.Status
 	print.MoveTo(form.Status, form.Reason)
 	if err := model.Save(r, &print); err != nil {
 		return web.Fail(err)
 	}
+	actions.TellCustomer(r, &print, before)
 
 	return web.Back()
 }

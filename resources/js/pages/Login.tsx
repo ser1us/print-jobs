@@ -1,7 +1,9 @@
 import { Form, Link } from '@inertiajs/react';
+import { PasskeyButton } from '../components/PasskeyButton';
 import { Field, input, primaryButton } from '../components/ui';
 import { useT } from '../lang';
 import AppLayout from '../layouts/AppLayout';
+import { logInWithPasskey } from '../passkeys';
 
 export default function Login({ devLogin, inviteOnly }: { devLogin: boolean; inviteOnly: boolean }) {
     const t = useT();
@@ -43,6 +45,7 @@ export default function Login({ devLogin, inviteOnly }: { devLogin: boolean; inv
                         </>
                     )}
                 </Form>
+                <PasskeyButton label="Log in with a passkey" action={logInWithPasskey} />
                 <p className="text-sm text-stone-600">
                     {t('New here?')}{' '}
                     {inviteOnly ? (

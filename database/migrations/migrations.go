@@ -17,4 +17,9 @@ var All = []db.Migration{
 	{Name: "2026_12_29_160000_add_is_admin_to_users_table", Run: addIsAdminToUsersTable},
 	{Name: "2026_12_29_170000_add_locale_to_users_table", Run: addLocaleToUsersTable},
 	{Name: "2026_12_29_180000_drop_social_login_from_users_table", Run: dropSocialLoginFromUsersTable},
+	{Name: "2026_12_30_090000_create_passkeys_table", Run: createPasskeysTable},
+	{Name: "2026_12_30_100000_create_addresses_table", Run: createAddressesTable},
+	{Name: "2026_12_30_100100_add_addresses_to_prints_table", Run: addAddressesToPrintsTable},
+	{Name: "2026_12_30_110000_create_comments_table", Run: createCommentsTable},
+	{Name: "2026_12_30_110100_create_push_subscriptions_table", Run: createPushSubscriptionsTable},
 }

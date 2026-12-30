@@ -19,6 +19,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/actions"
+	"app/handlers/pushsubscriptions"
 	"app/models"
 	"app/pricing"
 	"app/printables"
@@ -56,7 +57,7 @@ func Index(r *web.Request) *web.Response {
 		return board(r, user)
 	}
 
-	prints, err := model.Query[models.Print]().WhereEq("user_id", user.ID).OrderByDesc("id").Limit(200).Get(r)
+	prints, err := model.Query[models.Print]().WithCount("comments").WhereEq("user_id", user.ID).OrderByDesc("id").Limit(200).Get(r)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -65,7 +66,7 @@ func Index(r *web.Request) *web.Response {
 }
 
 func board(r *web.Request, user *models.User) *web.Response {
-	active, err := model.Query[models.Print]().With("user").
+	active, err := model.Query[models.Print]().With("user").WithCount("comments").
 		WhereIn("status", []models.PrintStatus{
 			models.PrintSubmitted, models.PrintAccepted, models.PrintPrinting, models.PrintDone,
 		}).
@@ -75,7 +76,7 @@ func board(r *web.Request, user *models.User) *web.Response {
 	}
 	prints := active
 	for _, status := range []models.PrintStatus{models.PrintCollected, models.PrintDeclined} {
-		closed, err := model.Query[models.Print]().With("user").WhereEq("status", status).
+		closed, err := model.Query[models.Print]().With("user").WithCount("comments").WhereEq("status", status).
 			OrderByDesc("updated_at").OrderByDesc("id").Limit(closedPrints).Get(r)
 		if err != nil {
 			return web.Fail(err)
@@ -152,7 +153,18 @@ func Show(r *web.Request) *web.Response {
 	if slices.Contains(models.QueuedStatuses, print.Status) {
 		props["stock"] = inertia.Defer(stock)
 	}
+	if print.Status != models.PrintDraft {
+		if props["comments"], err = commentsOn(r, &print); err != nil {
+			return web.Fail(err)
+		}
+		if props["push"], err = pushsubscriptions.SettingsFor(r, models.CurrentUser(r)); err != nil {
+			return web.Fail(err)
+		}
+	}
 	if print.Status == models.PrintDraft {
+		if err := addAddresses(r, &print, props); err != nil {
+			return web.Fail(err)
+		}
 		filaments, err := services.From(r).Spoolman.Filaments(r)
 		if err != nil {
 			slog.ErrorContext(r, "couldn't read filaments from Spoolman", "error", err)
@@ -166,6 +178,53 @@ func Show(r *web.Request) *web.Response {
 	}
 
 	return inertia.Render("Prints/Show", props)
+}
+
+type shownComment struct {
+	models.Comment
+	Author string `json:"author"`
+	// Staff marks what an admin wrote about somebody else's print.
+	Staff bool `json:"staff"`
+	Mine  bool `json:"mine"`
+}
+
+func commentsOn(ctx context.Context, print *models.Print) ([]shownComment, error) {
+	comments, err := model.Query[models.Comment]().With("user").WhereEq("print_id", print.ID).OrderBy("id").Get(ctx)
+	if err != nil {
+		return nil, err
+	}
+	shown := make([]shownComment, len(comments))
+	for i, comment := range comments {
+		shown[i] = shownComment{
+			Comment: comment,
+			Author:  comment.User.Name,
+			Staff:   comment.UserID != print.UserID,
+			Mine:    comment.UserID == models.CurrentUser(ctx).ID,
+		}
+	}
+
+	return shown, nil
+}
+
+// addAddresses offers the customer's addresses, with the ones of their last print chosen.
+func addAddresses(ctx context.Context, print *models.Print, props inertia.Props) error {
+	addresses, err := model.Query[models.Address]().WhereEq("user_id", print.UserID).OrderBy("id").Get(ctx)
+	if err != nil {
+		return err
+	}
+	last, err := model.Query[models.Print]().WhereEq("user_id", print.UserID).WhereNotNull("submitted_at").
+		OrderByDesc("submitted_at").OrderByDesc("id").Limit(1).Get(ctx)
+	if err != nil {
+		return err
+	}
+
+	props["addresses"] = addresses
+	if len(last) > 0 {
+		props["lastDelivery"] = last[0].DeliveryAddress
+		props["lastBilling"] = last[0].BillingAddress
+	}
+
+	return nil
 }
 
 func Destroy(r *web.Request) *web.Response {

@@ -41,13 +41,17 @@ func AcceptInvite(ctx context.Context, invite *models.Invite, user *models.User)
 	return model.Delete(ctx, invite)
 }
 
-// SetPassword stores a new password, which also logs the user out everywhere.
+// SetPassword stores a new password, which also logs the user out and stops notifications everywhere.
 func SetPassword(ctx context.Context, user *models.User, password string) error {
 	hashed, err := hash.Make(ctx, password)
 	if err != nil {
 		return err
 	}
 	user.Password = &hashed
+	if err := model.Save(ctx, user); err != nil {
+		return err
+	}
+	_, err = model.Query[models.PushSubscription]().WhereEq("user_id", user.ID).Delete(ctx)
 
-	return model.Save(ctx, user)
+	return err
 }

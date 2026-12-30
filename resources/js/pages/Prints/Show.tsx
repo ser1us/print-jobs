@@ -1,17 +1,22 @@
 import { Form, Link, useForm, usePage } from '@inertiajs/react';
 import { lazy, Suspense, useState, type SubmitEvent } from 'react';
+import { AddressDialog, AddressLines, AddressPicker } from '../../components/Addresses';
+import { Comments } from '../../components/Comments';
 import { Field, input, primaryButton, PrinterSelect, StatusBadge, Swatch } from '../../components/ui';
 import { StockNote } from '../../components/StockNote';
 import { Rich, useLocale, useT } from '../../lang';
 import AppLayout from '../../layouts/AppLayout';
+import type { PushSettings } from '../../push';
+import type { Address, AddressKind, PostalAddress } from '../../types/address';
 import {
     francs,
     misfit,
     needsFilament,
     printSlots,
-    statusLabels,
+    statusLabel,
     uniqueFilaments,
     type BankAccount,
+    type Comment,
     type Estimate,
     type FilamentOption,
     type Print,
@@ -29,6 +34,13 @@ interface Props {
     bankAccount?: BankAccount | null;
     printers: Printer[];
     stock?: Stock;
+    /** These are only there once the print is sent. */
+    comments?: Comment[];
+    push?: PushSettings;
+    /** These are only there for a draft. */
+    addresses?: Address[];
+    lastDelivery?: PostalAddress | null;
+    lastBilling?: PostalAddress | null;
 }
 
 const unpicked = '#a8a29e';
@@ -37,7 +49,8 @@ function estimateRappen(estimate: Estimate, quantity: number): number {
     return Math.ceil((estimate.filament + estimate.electricity) * quantity * 20 - 1e-6) * 5;
 }
 
-export default function Show({ print, filaments, twintPhone, bankAccount, printers, stock }: Props) {
+export default function Show(props: Props) {
+    const { print, filaments, twintPhone, bankAccount, printers, stock } = props;
     const t = useT();
     const { auth } = usePage<{ auth: { admin: boolean; user: { email: string } } }>().props;
     const slots = printSlots(print);
@@ -51,7 +64,7 @@ export default function Show({ print, filaments, twintPhone, bankAccount, printe
         <AppLayout title={print.title}>
             <div className="flex flex-wrap items-center gap-3">
                 <h1 className="text-2xl font-semibold break-words">{print.title}</h1>
-                <StatusBadge status={print.status} />
+                <StatusBadge print={print} />
             </div>
             <div className="grid gap-8 lg:grid-cols-[3fr_2fr]">
                 <div className="flex min-w-0 flex-col gap-3">
@@ -113,6 +126,9 @@ export default function Show({ print, filaments, twintPhone, bankAccount, printe
                             print={print}
                             filaments={filaments}
                             printers={printers}
+                            addresses={props.addresses ?? []}
+                            lastDelivery={props.lastDelivery}
+                            lastBilling={props.lastBilling}
                             colors={colors}
                             picked={picked}
                             onPick={setPicked}
@@ -163,6 +179,9 @@ export default function Show({ print, filaments, twintPhone, bankAccount, printe
                     )}
                 </div>
             </div>
+            {props.comments && props.push && (
+                <Comments printId={print.id} comments={props.comments} push={props.push} />
+            )}
         </AppLayout>
     );
 }
@@ -214,6 +233,9 @@ function SubmitForm({
     print,
     filaments,
     printers,
+    addresses,
+    lastDelivery,
+    lastBilling,
     colors,
     picked,
     onPick,
@@ -221,6 +243,9 @@ function SubmitForm({
     print: Print;
     filaments: FilamentOption[] | null;
     printers: Printer[];
+    addresses: Address[];
+    lastDelivery?: PostalAddress | null;
+    lastBilling?: PostalAddress | null;
     colors: string[];
     picked: number[];
     onPick: (picked: number[]) => void;
@@ -230,9 +255,14 @@ function SubmitForm({
     const slots = printSlots(print);
     const [active, setActive] = useState(0);
     const [material, setMaterial] = useState('');
+    const [adding, setAdding] = useState<AddressKind | null>(null);
+    const ofKind = (kind: AddressKind, last?: PostalAddress | null) =>
+        addresses.find((address) => address.kind === kind && address.id === last?.id)?.id ?? null;
     const { data, setData, transform, post, processing, errors } = useForm({
         quantity: print.quantity,
         notes: print.notes ?? '',
+        delivery_address_id: ofKind('delivery', lastDelivery),
+        billing_address_id: ofKind('billing', lastBilling),
     });
     const problems = errors as Record<string, string | undefined>;
 
@@ -377,6 +407,22 @@ function SubmitForm({
                         className={input}
                     />
                 </Field>
+                <AddressPicker
+                    kind="delivery"
+                    addresses={addresses}
+                    value={data.delivery_address_id}
+                    error={errors.delivery_address_id}
+                    onChange={(id) => setData('delivery_address_id', id)}
+                    onAdd={() => setAdding('delivery')}
+                />
+                <AddressPicker
+                    kind="billing"
+                    addresses={addresses}
+                    value={data.billing_address_id}
+                    error={errors.billing_address_id}
+                    onChange={(id) => setData('billing_address_id', id)}
+                    onAdd={() => setAdding('billing')}
+                />
                 <Field label={t('Notes (optional)')} error={errors.notes}>
                     <textarea
                         rows={3}
@@ -411,7 +457,9 @@ function SubmitForm({
                         </p>
                         <p className="font-medium">
                             {t(
-                                'This is only a rough cost for filament and electricity. Work and time are added on top.',
+                                data.delivery_address_id === null
+                                    ? 'This is only a rough cost for filament and electricity. Work and time are added on top.'
+                                    : 'This is only a rough cost for filament and electricity. Work, time and postage are added on top.',
                             )}
                         </p>
                         <p className="text-stone-600">
@@ -429,6 +477,23 @@ function SubmitForm({
                     {t('Submit print')}
                 </button>
             </form>
+            {adding && (
+                <AddressDialog
+                    kind={adding}
+                    onClose={() => setAdding(null)}
+                    onSaved={(saved) => {
+                        const newest = (kind: AddressKind) =>
+                            saved.findLast(
+                                (address) => address.kind === kind && !addresses.some(({ id }) => id === address.id),
+                            )?.id;
+                        setData((values) => ({
+                            ...values,
+                            delivery_address_id: newest('delivery') ?? values.delivery_address_id,
+                            billing_address_id: newest('billing') ?? values.billing_address_id,
+                        }));
+                    }}
+                />
+            )}
             <Link
                 href={`/prints/${print.id}`}
                 method="delete"
@@ -492,6 +557,16 @@ function Summary({ print, twintPhone, bankAccount, admin }: SummaryProps) {
                 )}
                 <dt className="text-stone-600">{t('Copies')}</dt>
                 <dd>{print.quantity}</dd>
+                <dt className="text-stone-600">{t('Delivery')}</dt>
+                <dd>{print.delivery_address ? <AddressLines address={print.delivery_address} /> : t('Pickup')}</dd>
+                {print.billing_address && (
+                    <>
+                        <dt className="text-stone-600">{t('Billing address')}</dt>
+                        <dd>
+                            <AddressLines address={print.billing_address} />
+                        </dd>
+                    </>
+                )}
                 {print.notes && (
                     <>
                         <dt className="text-stone-600">{t('Notes')}</dt>
@@ -510,7 +585,13 @@ function Summary({ print, twintPhone, bankAccount, admin }: SummaryProps) {
                         <dd>
                             {t('about :price', { price: francs(print.estimate_rappen) })}
                             {price === null && (
-                                <span className="block text-stone-600">{t('Work and time are added on top.')}</span>
+                                <span className="block text-stone-600">
+                                    {t(
+                                        print.delivery_address
+                                            ? 'Work, time and postage are added on top.'
+                                            : 'Work and time are added on top.',
+                                    )}
+                                </span>
                             )}
                         </dd>
                     </>
@@ -538,7 +619,13 @@ function Summary({ print, twintPhone, bankAccount, admin }: SummaryProps) {
                     )}
                     {bankAccount && (
                         <Suspense fallback={null}>
-                            <QrBill printId={print.id} rappen={price} account={bankAccount} admin={admin} />
+                            <QrBill
+                                printId={print.id}
+                                rappen={price}
+                                account={bankAccount}
+                                payer={print.billing_address}
+                                admin={admin}
+                            />
                         </Suspense>
                     )}
                 </div>
@@ -565,7 +652,7 @@ function ReviewForm({ print }: { print: Print }) {
                             {(['submitted', 'accepted', 'printing', 'done', 'collected', 'declined'] as const).map(
                                 (status) => (
                                     <option key={status} value={status}>
-                                        {t(statusLabels[status])}
+                                        {t(statusLabel(print, status))}
                                     </option>
                                 ),
                             )}
@@ -587,6 +674,7 @@ function ReviewForm({ print }: { print: Print }) {
                                 })}
                             </span>
                         )}
+                        {print.delivery_address && <span className="text-stone-600">{t('Add the postage too.')}</span>}
                     </Field>
                     <Field label={t('Reason, if declined (the customer sees this)')} error={errors.reason}>
                         <textarea

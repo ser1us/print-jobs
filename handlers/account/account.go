@@ -10,6 +10,7 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/handlers/pushsubscriptions"
 	"app/models"
 )
 
@@ -33,8 +34,23 @@ func (f *UpdatePassword) Rules() validation.Rules {
 	)
 }
 
-func Edit(*web.Request) *web.Response {
-	return inertia.Render("Account", nil)
+func Edit(r *web.Request) *web.Response {
+	passkeys, err := model.Query[models.Passkey]().WhereEq("user_id", models.CurrentUser(r).ID).OrderBy("id").Get(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	addresses, err := model.Query[models.Address]().WhereEq("user_id", models.CurrentUser(r).ID).OrderBy("id").Get(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	push, err := pushsubscriptions.SettingsFor(r, models.CurrentUser(r))
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return inertia.Render("Account", inertia.Props{"passkeys": passkeys, "addresses": addresses, "push": push})
 }
 
 func Update(r *web.Request) *web.Response {

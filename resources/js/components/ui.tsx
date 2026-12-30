@@ -1,7 +1,7 @@
 import { router } from '@inertiajs/react';
 import type { ReactNode } from 'react';
 import { useT } from '../lang';
-import { misfit, statusLabels, type Print, type Printer, type PrintStatus } from '../types/print';
+import { misfit, statusLabel, type Print, type Printer } from '../types/print';
 
 export const primaryButton =
     'inline-flex cursor-pointer items-center justify-center rounded-md bg-teal-700 px-4 py-2 text-sm font-medium text-white hover:bg-teal-800 disabled:cursor-default disabled:opacity-50';
@@ -18,12 +18,12 @@ export function Field({ label, error, children }: { label: string; error?: strin
     );
 }
 
-export function StatusBadge({ status }: { status: PrintStatus }) {
+export function StatusBadge({ print }: { print: Print }) {
     const t = useT();
 
     return (
         <span className="rounded-full bg-stone-200 px-2.5 py-1 text-xs font-medium whitespace-nowrap text-stone-700">
-            {t(statusLabels[status])}
+            {t(statusLabel(print))}
         </span>
     );
 }

@@ -17,17 +17,35 @@ import {
 interface Column {
     status: PrintStatus;
     title: Text;
+    /** Whether it's only for prints to post, or only for prints to pick up. */
+    delivery?: boolean;
     next?: { status: PrintStatus; label: Text };
 }
 
-const columns: Column[] = [
-    { status: 'submitted', title: 'To review', next: { status: 'accepted', label: 'Approve' } },
-    { status: 'accepted', title: 'To print', next: { status: 'printing', label: 'Start printing' } },
-    { status: 'printing', title: 'Printing', next: { status: 'done', label: 'Finished' } },
-    { status: 'done', title: 'Ready for pickup', next: { status: 'collected', label: 'Picked up' } },
-    { status: 'collected', title: 'Picked up' },
-    { status: 'declined', title: 'Declined', next: { status: 'submitted', label: 'Review again' } },
+/** Columns in the same lane stand on top of each other, so that the board fits on a screen. */
+const lanes: Column[][] = [
+    [{ status: 'submitted', title: 'To review', next: { status: 'accepted', label: 'Approve' } }],
+    [{ status: 'accepted', title: 'To print', next: { status: 'printing', label: 'Start printing' } }],
+    [{ status: 'printing', title: 'Printing', next: { status: 'done', label: 'Finished' } }],
+    [
+        {
+            status: 'done',
+            delivery: false,
+            title: 'Ready for pickup',
+            next: { status: 'collected', label: 'Picked up' },
+        },
+        { status: 'done', delivery: true, title: 'Ready to send', next: { status: 'collected', label: 'Sent' } },
+    ],
+    [
+        { status: 'collected', delivery: false, title: 'Picked up' },
+        { status: 'collected', delivery: true, title: 'Sent' },
+    ],
+    [{ status: 'declined', title: 'Declined', next: { status: 'submitted', label: 'Review again' } }],
 ];
+
+function fits(column: Column, print: Print): boolean {
+    return column.delivery === undefined || column.delivery === (print.delivery_address !== null);
+}
 
 const smallButton =
     'cursor-pointer rounded-md border border-stone-300 bg-white px-2.5 py-1 text-xs font-medium hover:bg-stone-100';
@@ -43,7 +61,7 @@ export default function Board({ prints, drafts, printers, stock }: Props) {
     const t = useT();
     const [moving, setMoving] = useState<{ id: number; status: PrintStatus } | null>(null);
     const [dragged, setDragged] = useState<number | null>(null);
-    const [over, setOver] = useState<PrintStatus | null>(null);
+    const [over, setOver] = useState<Text | null>(null);
     const [error, setError] = useState('');
     const [declining, setDeclining] = useState<Print | null>(null);
     const [reason, setReason] = useState('');
@@ -53,6 +71,7 @@ export default function Board({ prints, drafts, printers, stock }: Props) {
     const priceDialog = useRef<HTMLDialogElement>(null);
     usePoll(30_000, { only: ['prints', 'stock'] });
 
+    const held = prints.find((print) => print.id === dragged);
     const shown = prints.map((print) => (print.id === moving?.id ? { ...print, status: moving.status } : print));
 
     function move(id: number, status: PrintStatus, details: { reason?: string; price?: string } = {}) {
@@ -113,88 +132,97 @@ export default function Board({ prints, drafts, printers, stock }: Props) {
                     {error}
                 </p>
             )}
-            <div className="flex gap-4 overflow-x-auto pb-4">
-                {columns.map((column) => {
-                    const cards = shown.filter((print) => print.status === column.status);
+            <div className="flex min-h-80 gap-4 overflow-x-auto pb-4">
+                {lanes.map((lane) => (
+                    <div key={lane[0].title} className="flex min-w-56 flex-1 flex-col gap-4">
+                        {lane.map((column) => {
+                            const cards = shown.filter(
+                                (print) => print.status === column.status && fits(column, print),
+                            );
+                            const closed = held !== undefined && !fits(column, held);
 
-                    return (
-                        <section
-                            key={column.status}
-                            aria-label={t(column.title)}
-                            onDragOver={(event) => {
-                                event.preventDefault();
-                                setOver(column.status);
-                            }}
-                            onDragLeave={(event) => {
-                                if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOver(null);
-                            }}
-                            onDrop={(event) => drop(event, column.status)}
-                            className={`flex min-h-80 min-w-60 flex-1 flex-col gap-3 rounded-lg p-3 ${
-                                over === column.status && dragged !== null
-                                    ? 'bg-teal-100 outline-2 outline-teal-700'
-                                    : 'bg-stone-200/60'
-                            }`}
-                        >
-                            <h2 className="flex justify-between text-sm font-semibold">
-                                {t(column.title)}
-                                <span className="font-normal text-stone-600 tabular-nums">{cards.length}</span>
-                            </h2>
-                            {cards.map((print) => (
-                                <article
-                                    key={print.id}
-                                    draggable={moving === null}
-                                    onDragStart={(event) => {
-                                        event.dataTransfer.effectAllowed = 'move';
-                                        event.dataTransfer.setData('text/plain', String(print.id));
-                                        setDragged(print.id);
+                            return (
+                                <section
+                                    key={column.title}
+                                    aria-label={t(column.title)}
+                                    onDragOver={(event) => {
+                                        if (closed) return;
+                                        event.preventDefault();
+                                        setOver(column.title);
                                     }}
-                                    onDragEnd={() => {
-                                        setDragged(null);
-                                        setOver(null);
+                                    onDragLeave={(event) => {
+                                        if (!event.currentTarget.contains(event.relatedTarget as Node | null))
+                                            setOver(null);
                                     }}
-                                    className={`flex cursor-grab flex-col gap-3 rounded-md border border-stone-200 bg-white p-3 text-sm ${
-                                        dragged === print.id || moving?.id === print.id ? 'opacity-50' : ''
-                                    }`}
+                                    onDrop={(event) => drop(event, column.status)}
+                                    className={`flex min-h-40 shrink-0 grow flex-col gap-3 rounded-lg p-3 ${
+                                        over === column.title && dragged !== null
+                                            ? 'bg-teal-100 outline-2 outline-teal-700'
+                                            : 'bg-stone-200/60'
+                                    } ${closed ? 'opacity-40' : ''}`}
                                 >
-                                    <Card print={print} stock={stock} />
-                                    {column.status !== 'collected' && column.status !== 'declined' && (
-                                        <PrinterSelect print={print} printers={printers} />
-                                    )}
-                                    <div className="flex flex-wrap gap-2">
-                                        {column.next && (
-                                            <button
-                                                type="button"
-                                                disabled={moving !== null}
-                                                onClick={() => moveOrAsk(print, column.next!.status)}
-                                                className={smallButton}
-                                            >
-                                                {t(column.next.label)}
-                                            </button>
-                                        )}
-                                        {column.status === 'submitted' && (
-                                            <button
-                                                type="button"
-                                                disabled={moving !== null}
-                                                onClick={() => askToDecline(print)}
-                                                className={`${smallButton} text-red-700`}
-                                            >
-                                                {t('Decline')}
-                                            </button>
-                                        )}
-                                        <Link
-                                            href={`/prints/${print.id}`}
-                                            draggable={false}
-                                            aria-label={t('Details for :title', { title: print.title })}
-                                            className={smallButton}
+                                    <h2 className="flex justify-between text-sm font-semibold">
+                                        {t(column.title)}
+                                        <span className="font-normal text-stone-600 tabular-nums">{cards.length}</span>
+                                    </h2>
+                                    {cards.map((print) => (
+                                        <article
+                                            key={print.id}
+                                            draggable={moving === null}
+                                            onDragStart={(event) => {
+                                                event.dataTransfer.effectAllowed = 'move';
+                                                event.dataTransfer.setData('text/plain', String(print.id));
+                                                setDragged(print.id);
+                                            }}
+                                            onDragEnd={() => {
+                                                setDragged(null);
+                                                setOver(null);
+                                            }}
+                                            className={`flex cursor-grab flex-col gap-3 rounded-md border border-stone-200 bg-white p-3 text-sm ${
+                                                dragged === print.id || moving?.id === print.id ? 'opacity-50' : ''
+                                            }`}
                                         >
-                                            {t('Details')}
-                                        </Link>
-                                    </div>
-                                </article>
-                            ))}
-                        </section>
-                    );
-                })}
+                                            <Card print={print} stock={stock} />
+                                            {column.status !== 'collected' && column.status !== 'declined' && (
+                                                <PrinterSelect print={print} printers={printers} />
+                                            )}
+                                            <div className="flex flex-wrap gap-2">
+                                                {column.next && (
+                                                    <button
+                                                        type="button"
+                                                        disabled={moving !== null}
+                                                        onClick={() => moveOrAsk(print, column.next!.status)}
+                                                        className={smallButton}
+                                                    >
+                                                        {t(column.next.label)}
+                                                    </button>
+                                                )}
+                                                {column.status === 'submitted' && (
+                                                    <button
+                                                        type="button"
+                                                        disabled={moving !== null}
+                                                        onClick={() => askToDecline(print)}
+                                                        className={`${smallButton} text-red-700`}
+                                                    >
+                                                        {t('Decline')}
+                                                    </button>
+                                                )}
+                                                <Link
+                                                    href={`/prints/${print.id}`}
+                                                    draggable={false}
+                                                    aria-label={t('Details for :title', { title: print.title })}
+                                                    className={smallButton}
+                                                >
+                                                    {t('Details')}
+                                                </Link>
+                                            </div>
+                                        </article>
+                                    ))}
+                                </section>
+                            );
+                        })}
+                    </div>
+                ))}
             </div>
             {drafts.length > 0 && (
                 <section className="flex flex-col gap-2 text-sm">
@@ -268,6 +296,7 @@ export default function Board({ prints, drafts, printers, stock }: Props) {
                                   price: francs(pricing.print.estimate_rappen),
                               })
                             : t('There is no material estimate for this print.')}{' '}
+                        {pricing?.print.delivery_address && `${t('Add the postage too.')} `}
                         {t('The customer sees this price and can pay it right away.')}
                     </p>
                     <div className="flex justify-end gap-3">
@@ -318,6 +347,14 @@ function Card({ print, stock }: { print: Print; stock?: Stock }) {
                         </li>
                     ))}
                 </ul>
+            )}
+            {print.delivery_address && (
+                <p className="break-words">
+                    {t('Send to :town', { town: `${print.delivery_address.zip} ${print.delivery_address.city}` })}
+                </p>
+            )}
+            {!!print.comments_count && (
+                <p className="text-teal-800">{t('Comments: :count', { count: print.comments_count })}</p>
             )}
             {print.quantity > 1 && <p>{t(':count copies', { count: print.quantity })}</p>}
             {print.decline_reason && <p className="break-words text-red-700">{print.decline_reason}</p>}

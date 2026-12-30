@@ -1,4 +1,5 @@
 import type { Text } from '../lang';
+import type { PostalAddress } from './address';
 
 export type PrintStatus = 'draft' | 'submitted' | 'accepted' | 'printing' | 'done' | 'collected' | 'declined';
 
@@ -53,8 +54,22 @@ export interface Print {
     estimate_rappen: number | null;
     price_rappen: number | null;
     decline_reason: string | null;
+    /** Null when the customer picks the print up. */
+    delivery_address: PostalAddress | null;
+    billing_address: PostalAddress | null;
     paid_at: string | null;
     user?: { name: string; email: string };
+    /** Only in lists. */
+    comments_count?: number;
+}
+
+export interface Comment {
+    id: number;
+    body: string;
+    created_at: string;
+    author: string;
+    staff: boolean;
+    mine: boolean;
 }
 
 export interface BankAccount {
@@ -77,7 +92,7 @@ export interface FilamentStock {
 /** Stock by filament id. It is null when Spoolman can't be reached, and undefined while loading. */
 export type Stock = Record<number, FilamentStock> | null;
 
-export const statusLabels: Record<PrintStatus, Text> = {
+const statusLabels: Record<PrintStatus, Text> = {
     draft: 'Draft',
     submitted: 'Waiting for review',
     accepted: 'Accepted',
@@ -86,6 +101,13 @@ export const statusLabels: Record<PrintStatus, Text> = {
     collected: 'Picked up',
     declined: 'Declined',
 };
+
+export function statusLabel(print: Print, status: PrintStatus = print.status): Text {
+    if (print.delivery_address && status === 'done') return 'Ready to send';
+    if (print.delivery_address && status === 'collected') return 'Sent';
+
+    return statusLabels[status];
+}
 
 /** Whether the print still has to take its filament from the stock. */
 export function needsFilament(print: Print): boolean {

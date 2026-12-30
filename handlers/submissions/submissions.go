@@ -2,6 +2,8 @@ package submissions
 
 import (
 	"context"
+	"database/sql"
+	"errors"
 	"fmt"
 	"log/slog"
 	"slices"
@@ -29,6 +31,9 @@ type NewSubmission struct {
 	FilamentIDs []int64 `json:"filament_ids"`
 	Quantity    int     `json:"quantity"`
 	Notes       *string `json:"notes"`
+	// DeliveryAddressID is nil when the customer picks the print up.
+	DeliveryAddressID *int64 `json:"delivery_address_id"`
+	BillingAddressID  *int64 `json:"billing_address_id"`
 }
 
 func (f *NewSubmission) Rules() validation.Rules {
@@ -48,6 +53,15 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	form, err := r.Validate[NewSubmission]()
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	delivery, err := findAddress(r, form.DeliveryAddressID, models.AddressDelivery)
+	if err != nil {
+		return web.Fail(err)
+	}
+	billing, err := findAddress(r, form.BillingAddressID, models.AddressBilling)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -94,6 +108,8 @@ func Store(r *web.Request) *web.Response {
 	print.Filaments = &db.JSON[[]models.PrintFilament]{V: chosen}
 	print.Quantity = form.Quantity
 	print.Notes = form.Notes
+	print.DeliveryAddress = delivery
+	print.BillingAddress = billing
 	print.Status = models.PrintSubmitted
 	print.SubmittedAt = new(date.Now(r))
 	if err := model.Save(r, &print); err != nil {
@@ -113,4 +129,23 @@ func Store(r *web.Request) *web.Response {
 	inertia.Flash(r, "status", lang.Get(r, "Sent! You'll see the final price here once it's been checked."))
 
 	return web.RedirectRoute("prints.show", &print)
+}
+
+// findAddress copies one of the customer's own addresses, or returns nil when none was chosen.
+func findAddress(r *web.Request, id *int64, kind models.AddressKind) (*db.JSON[models.PrintAddress], error) {
+	if id == nil {
+		return nil, nil
+	}
+	address, err := model.Query[models.Address]().
+		WhereEq("id", *id).WhereEq("user_id", models.CurrentUser(r).ID).WhereEq("kind", kind).First(r)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, &web.InputError{Fields: validation.Errors{{
+			Field: string(kind) + "_address_id", Messages: []string{lang.Get(r, "This address is gone. Pick another one.")},
+		}}}
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	return address.ForPrint(), nil
 }

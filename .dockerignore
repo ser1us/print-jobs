@@ -13,6 +13,7 @@
 !listeners
 !locales
 !models
+!passkeys
 !pricing
 !printables
 !printers
@@ -23,6 +24,7 @@
 !stl
 !threemf
 !public
+!push
 !go.mod
 !go.sum
 !main.go

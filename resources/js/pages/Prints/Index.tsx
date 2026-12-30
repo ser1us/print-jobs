@@ -33,6 +33,8 @@ export default function Index({ prints }: { prints: Print[] }) {
                                     <span className="text-sm text-stone-600">
                                         #{print.id}
                                         {print.quantity > 1 && ` · ${t(':count copies', { count: print.quantity })}`}
+                                        {!!print.comments_count &&
+                                            ` · ${t('Comments: :count', { count: print.comments_count })}`}
                                     </span>
                                 </span>
                                 <span className="text-sm tabular-nums">
@@ -41,7 +43,7 @@ export default function Index({ prints }: { prints: Print[] }) {
                                         : print.estimate_rappen !== null &&
                                           t('about :price + work', { price: francs(print.estimate_rappen) })}
                                 </span>
-                                <StatusBadge status={print.status} />
+                                <StatusBadge print={print} />
                             </Link>
                         </li>
                     ))}

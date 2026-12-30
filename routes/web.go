@@ -11,18 +11,23 @@ import (
 
 	"app/access"
 	"app/handlers/account"
+	"app/handlers/addresses"
 	"app/handlers/admins"
+	"app/handlers/comments"
 	"app/handlers/devsessions"
 	"app/handlers/invitations"
 	"app/handlers/invites"
 	"app/handlers/locales"
 	"app/handlers/meshes"
+	"app/handlers/passkeys"
+	"app/handlers/passkeysessions"
 	"app/handlers/passwordlinks"
 	"app/handlers/passwords"
 	"app/handlers/people"
 	"app/handlers/printerchoices"
 	"app/handlers/printfiles"
 	"app/handlers/prints"
+	"app/handlers/pushsubscriptions"
 	"app/handlers/registrations"
 	"app/handlers/reorders"
 	"app/handlers/reviews"
@@ -38,6 +43,10 @@ func Web(route *routing.Router, cfg *config.Config) {
 	route.Middleware(auth.RedirectIfAuthenticated{}).Group(func(route *routing.Router) {
 		route.Get("/login", sessions.Create).Name("login")
 		route.Post("/login", sessions.Store)
+		route.Middleware(middleware.ThrottlePerMinute(20)).Group(func(route *routing.Router) {
+			route.Post("/passkey-login/options", passkeysessions.Create)
+			route.Post("/passkey-login", passkeysessions.Store)
+		})
 		route.Get("/register", registrations.Create)
 		route.Post("/register", registrations.Store).Middleware(middleware.ThrottlePerHour(10))
 		route.Middleware(middleware.ValidateSignature{}).Group(func(route *routing.Router) {
@@ -59,8 +68,14 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Post("/logout", sessions.Destroy)
 		route.Get("/waiting", waiting.Show).Name("waiting")
 		route.Get("/account", account.Edit)
+		route.Post("/addresses", addresses.Store)
+		route.Put("/addresses/{address}", addresses.Update)
+		route.Delete("/addresses/{address}", addresses.Destroy)
 		route.Put("/account", account.Update)
 		route.Put("/account/password", account.SetPassword)
+		route.Post("/account/passkeys/options", passkeys.Create)
+		route.Post("/account/passkeys", passkeys.Store)
+		route.Delete("/account/passkeys/{passkey}", passkeys.Destroy)
 	})
 
 	route.Middleware(auth.Authenticate{}, access.Approved{}).Group(func(route *routing.Router) {
@@ -77,6 +92,10 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Put("/prints/{print}/printer", printerchoices.Update)
 		route.Put("/prints/{print}/review", reviews.Update)
 		route.Put("/prints/{print}/status", statuses.Update)
+		route.Post("/prints/{print}/comments", comments.Store).Middleware(middleware.ThrottlePerMinute(20))
+		route.Delete("/comments/{comment}", comments.Destroy)
+		route.Post("/push-subscriptions", pushsubscriptions.Store)
+		route.Delete("/push-subscriptions", pushsubscriptions.Destroy)
 		route.Get("/prints/{print}/mesh", meshes.Show)
 		route.Get("/prints/{print}/file", printfiles.Show)
 		route.Post("/prints/{print}/file", printfiles.Store).

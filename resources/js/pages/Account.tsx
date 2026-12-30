@@ -1,11 +1,29 @@
-import { Form, usePage } from '@inertiajs/react';
+import { Form, Link, usePage } from '@inertiajs/react';
+import { AddressBook } from '../components/Addresses';
 import { NewPassword } from '../components/NewPassword';
+import { PasskeyButton } from '../components/PasskeyButton';
+import { PushToggle } from '../components/PushToggle';
 import { Field, input, primaryButton } from '../components/ui';
-import { useT } from '../lang';
+import { useLocale, useT } from '../lang';
 import AppLayout from '../layouts/AppLayout';
+import { addPasskey } from '../passkeys';
+import type { PushSettings } from '../push';
+import type { Address } from '../types/address';
 
-export default function Account() {
+type Passkey = { id: number; name: string; created_at: string; last_used_at: string | null };
+
+export default function Account({
+    passkeys,
+    addresses,
+    push,
+}: {
+    passkeys: Passkey[];
+    addresses: Address[];
+    push: PushSettings;
+}) {
     const t = useT();
+    const locale = useLocale();
+    const day = (time: string) => new Date(time).toLocaleDateString(locale === 'de' ? 'de-CH' : 'en-GB');
     const { user } = usePage<{ auth: { user: { name: string; email: string } } }>().props.auth;
 
     return (
@@ -34,6 +52,54 @@ export default function Account() {
                         </>
                     )}
                 </Form>
+                <section className="flex flex-col gap-4">
+                    <div className="flex flex-col gap-1">
+                        <h2 className="font-semibold">{t('Notifications')}</h2>
+                        <p className="text-sm text-stone-600">
+                            {t('Hear about comments and news on prints, even when this page is closed.')}
+                        </p>
+                    </div>
+                    <PushToggle settings={push} />
+                </section>
+                <AddressBook kind="delivery" addresses={addresses} />
+                <AddressBook kind="billing" addresses={addresses} />
+                <section className="flex flex-col gap-4">
+                    <div className="flex flex-col gap-1">
+                        <h2 className="font-semibold">{t('Passkeys')}</h2>
+                        <p className="text-sm text-stone-600">
+                            {t('Log in with your fingerprint, face or screen lock. Your password keeps working.')}
+                        </p>
+                    </div>
+                    {passkeys.length > 0 && (
+                        <ul className="flex flex-col gap-3 text-sm">
+                            {passkeys.map((passkey) => (
+                                <li key={passkey.id} className="flex items-center justify-between gap-3">
+                                    <span>
+                                        <span className="block font-medium">{passkey.name}</span>
+                                        <span className="text-stone-600">
+                                            {passkey.last_used_at
+                                                ? t('Last used on :date', { date: day(passkey.last_used_at) })
+                                                : t('Added on :date', { date: day(passkey.created_at) })}
+                                        </span>
+                                    </span>
+                                    <Link
+                                        href={`/account/passkeys/${passkey.id}`}
+                                        method="delete"
+                                        as="button"
+                                        preserveScroll
+                                        onBefore={() =>
+                                            confirm(t('Remove this passkey? You can no longer log in with it.'))
+                                        }
+                                        className="cursor-pointer rounded-md border border-stone-300 bg-white px-2.5 py-1 text-xs font-medium hover:bg-stone-100"
+                                    >
+                                        {t('Remove')}
+                                    </Link>
+                                </li>
+                            ))}
+                        </ul>
+                    )}
+                    <PasskeyButton label="Add a passkey" action={addPasskey} />
+                </section>
                 <Form
                     action="/account/password"
                     method="put"

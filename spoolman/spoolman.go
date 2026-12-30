@@ -40,6 +40,7 @@ type Filament struct {
 }
 
 type spool struct {
+	ID        int64    `json:"id"`
 	Price     *float64 `json:"price"`
 	Remaining *float64 `json:"remaining_weight"`
 	Archived  bool     `json:"archived"`
@@ -63,12 +64,45 @@ type spool struct {
 	} `json:"filament"`
 }
 
-func (c *Client) Filaments(ctx context.Context) ([]Filament, error) {
+// Spool is a single spool and where it is.
+type Spool struct {
+	ID        int64
+	Filament  Filament
+	Remaining float64
+	Location  string
+	// ActiveTray is the printer tray that OpenSpoolman says it's in, as SERIAL_AMS_TRAY.
+	ActiveTray string
+}
+
+// Spools returns every spool that isn't archived, the empty ones too.
+func (c *Client) Spools(ctx context.Context) ([]Spool, error) {
+	found, err := c.fetch(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	spools := []Spool{}
+	for _, s := range found {
+		if !s.Archived {
+			spools = append(spools, Spool{
+				ID: s.ID, Filament: *s.describe(), Remaining: value(s.Remaining), Location: value(s.Location), ActiveTray: s.activeTray(),
+			})
+		}
+	}
+
+	return spools, nil
+}
+
+func (c *Client) fetch(ctx context.Context) ([]spool, error) {
 	if c.url == "" {
 		return nil, errors.New("spoolman: SPOOLMAN_URL is not set")
 	}
 
-	spools, err := httpclient.Timeout(5 * time.Second).GetJSON[[]spool](ctx, c.url+"/api/v1/spool")
+	return httpclient.Timeout(5 * time.Second).GetJSON[[]spool](ctx, c.url+"/api/v1/spool")
+}
+
+func (c *Client) Filaments(ctx context.Context) ([]Filament, error) {
+	spools, err := c.fetch(ctx)
 	if err != nil {
 		return nil, err
 	}

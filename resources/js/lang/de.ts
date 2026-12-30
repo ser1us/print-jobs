@@ -349,4 +349,7 @@ export const de = {
         'Die Nummer auf der Paketetikette, zum Beispiel 99.00.123456.12345678',
     'The customer can then follow the parcel. You can also add the number later.':
         'So kann die Kundschaft das Paket verfolgen. Du kannst die Nummer auch später hinzufügen.',
+    'Spoolman shows no spool in this printer.': 'Laut Spoolman ist in diesem Drucker keine Spule.',
+    'Loaded spools': 'Eingelegte Spulen',
+    'Spool #:id': 'Spule #:id',
 } as const;

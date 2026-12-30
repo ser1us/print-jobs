@@ -4,7 +4,6 @@ import (
 	"context"
 	"log/slog"
 	"slices"
-	"strings"
 
 	"go.laravel.com/model"
 
@@ -63,11 +62,11 @@ func locations(filament spoolman.Filament, printers []models.Printer) []string {
 			continue
 		}
 		places = slices.DeleteFunc(places, func(place string) bool {
-			return strings.HasPrefix(strings.ToLower(place)+" ", strings.ToLower(printer.Name)+" ")
+			_, here := printer.SlotAt(place)
+
+			return here
 		})
-		if slices.ContainsFunc(filament.ActiveTrays, func(tray string) bool {
-			return strings.HasPrefix(strings.ToLower(tray), strings.ToLower(printer.Serial)+"_")
-		}) {
+		if slices.ContainsFunc(filament.ActiveTrays, printer.HasTray) {
 			places = append(places, printer.Name)
 		}
 	}

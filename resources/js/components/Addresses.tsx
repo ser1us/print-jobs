@@ -2,7 +2,7 @@ import { Link, useForm } from '@inertiajs/react';
 import { useEffect, useRef, useState, type SubmitEvent } from 'react';
 import { useLocale, useT } from '../lang';
 import { countries, countryName, type Address, type AddressKind, type PostalAddress } from '../types/address';
-import { Field, input, primaryButton } from './ui';
+import { Field, input, primaryButton, secondaryButton } from './ui';
 
 const smallButton =
     'cursor-pointer rounded-md border border-stone-300 bg-white px-2.5 py-1 text-xs font-medium hover:bg-stone-100';
@@ -138,7 +138,7 @@ export function AddressBook({ kind, addresses }: { kind: AddressKind; addresses:
 
     return (
         <section aria-label={title} className="flex flex-col gap-4 text-sm">
-            <h2 className="text-base font-semibold">{title}</h2>
+            <h3 className="font-medium">{title}</h3>
             {shown.length === 0 && <p className="text-stone-600">{t('None saved yet.')}</p>}
             {shown.length > 0 && (
                 <ul className="flex flex-col gap-3">
@@ -164,7 +164,7 @@ export function AddressBook({ kind, addresses }: { kind: AddressKind; addresses:
                     ))}
                 </ul>
             )}
-            <button type="button" onClick={() => setEditing('new')} className={`${smallButton} self-start`}>
+            <button type="button" onClick={() => setEditing('new')} className={`${secondaryButton} self-start`}>
                 {t('Add address')}
             </button>
             {editing && (

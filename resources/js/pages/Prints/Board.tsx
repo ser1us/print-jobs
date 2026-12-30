@@ -197,7 +197,7 @@ export default function Board({ prints, drafts, printers, unread, debts, paid, s
             )}
             <div className="flex min-h-80 gap-4 overflow-x-auto pb-4">
                 {lanes.map((lane) => (
-                    <div key={lane[0].title} className="flex min-w-56 flex-1 flex-col gap-4">
+                    <div key={lane[0].title} className="flex min-w-48 flex-1 flex-col gap-4">
                         {lane.map((column) => {
                             const cards = shown.filter((print) => belongs(column, print));
                             const closed = held !== undefined && !accepts(column, held);

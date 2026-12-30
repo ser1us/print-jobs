@@ -6,6 +6,9 @@ import { loadedOn, misfit, statusLabel, type Print, type Printer, type Stock } f
 export const primaryButton =
     'inline-flex cursor-pointer items-center justify-center rounded-md bg-teal-700 px-4 py-2 text-sm font-medium text-white hover:bg-teal-800 disabled:cursor-default disabled:opacity-50';
 
+export const secondaryButton =
+    'cursor-pointer rounded-md border border-stone-300 bg-white px-4 py-2 text-sm font-medium hover:bg-stone-100 disabled:cursor-default disabled:opacity-50';
+
 export const input = 'w-full rounded-md border border-stone-300 bg-white px-3 py-2 text-sm';
 
 export function Field({ label, error, children }: { label: string; error?: string; children: ReactNode }) {

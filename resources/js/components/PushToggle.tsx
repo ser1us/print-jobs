@@ -1,9 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useT, type Text } from '../lang';
 import { currentEndpoint, needsHomeScreen, pushSupported, turnOffPush, turnOnPush, type PushSettings } from '../push';
-
-const button =
-    'cursor-pointer self-start rounded-md border border-stone-300 bg-white px-2.5 py-1 text-xs font-medium hover:bg-stone-100';
+import { secondaryButton } from './ui';
 
 /** Turns notifications on or off in this browser. With `offer`, it's only there while they're off. */
 export function PushToggle({ settings, offer = false }: { settings: PushSettings; offer?: boolean }) {
@@ -53,12 +51,16 @@ export function PushToggle({ settings, offer = false }: { settings: PushSettings
             {on ? (
                 <>
                     <p>{t('Notifications are on in this browser.')}</p>
-                    <button type="button" onClick={() => turnOffPush(endpoint)} className={button}>
+                    <button
+                        type="button"
+                        onClick={() => turnOffPush(endpoint)}
+                        className={`${secondaryButton} self-start`}
+                    >
                         {t('Turn off')}
                     </button>
                 </>
             ) : (
-                <button type="button" disabled={busy} onClick={turnOn} className={button}>
+                <button type="button" disabled={busy} onClick={turnOn} className={`${secondaryButton} self-start`}>
                     {t('Notify me in this browser')}
                 </button>
             )}

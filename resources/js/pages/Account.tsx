@@ -1,9 +1,10 @@
 import { Form, Link, usePage } from '@inertiajs/react';
+import { useState, type ReactNode } from 'react';
 import { AddressBook } from '../components/Addresses';
 import { NewPassword } from '../components/NewPassword';
 import { PasskeyButton } from '../components/PasskeyButton';
 import { PushToggle } from '../components/PushToggle';
-import { Field, input, primaryButton } from '../components/ui';
+import { Field, input, primaryButton, secondaryButton } from '../components/ui';
 import { useLocale, useT } from '../lang';
 import AppLayout from '../layouts/AppLayout';
 import { addPasskey } from '../passkeys';
@@ -28,105 +29,138 @@ export default function Account({
 
     return (
         <AppLayout title={t('Your account')}>
-            <div className="flex max-w-sm flex-col gap-10">
+            <div className="flex w-full max-w-4xl flex-col gap-6">
                 <div>
                     <h1 className="text-2xl font-semibold">{t('Your account')}</h1>
                     <p className="text-sm break-words text-stone-600">{user.email}</p>
                 </div>
-                <Form action="/account" method="put" className="flex flex-col gap-4">
-                    {({ errors, processing }) => (
-                        <>
-                            <Field label={t('Your name')} error={errors.name}>
-                                <input
-                                    name="name"
-                                    autoComplete="name"
-                                    maxLength={100}
-                                    required
-                                    defaultValue={user.name}
-                                    className={input}
-                                />
-                            </Field>
-                            <button disabled={processing} className={`${primaryButton} self-start`}>
-                                {t('Save')}
-                            </button>
-                        </>
-                    )}
-                </Form>
-                <section className="flex flex-col gap-4">
-                    <div className="flex flex-col gap-1">
-                        <h2 className="font-semibold">{t('Notifications')}</h2>
-                        <p className="text-sm text-stone-600">
-                            {t('Hear about comments and news on prints, even when this page is closed.')}
-                        </p>
-                    </div>
-                    <PushToggle settings={push} />
-                </section>
-                <AddressBook kind="delivery" addresses={addresses} />
-                <AddressBook kind="billing" addresses={addresses} />
-                <section className="flex flex-col gap-4">
-                    <div className="flex flex-col gap-1">
-                        <h2 className="font-semibold">{t('Passkeys')}</h2>
-                        <p className="text-sm text-stone-600">
-                            {t('Log in with your fingerprint, face or screen lock. Your password keeps working.')}
-                        </p>
-                    </div>
-                    {passkeys.length > 0 && (
-                        <ul className="flex flex-col gap-3 text-sm">
-                            {passkeys.map((passkey) => (
-                                <li key={passkey.id} className="flex items-center justify-between gap-3">
-                                    <span>
-                                        <span className="block font-medium">{passkey.name}</span>
-                                        <span className="text-stone-600">
-                                            {passkey.last_used_at
-                                                ? t('Last used on :date', { date: day(passkey.last_used_at) })
-                                                : t('Added on :date', { date: day(passkey.created_at) })}
+                <div className="divide-y divide-stone-200 rounded-lg border border-stone-200 bg-white">
+                    <Section title={t('Profile')} text={t('This name is shown with your prints and comments.')}>
+                        <Form action="/account" method="put" className="flex max-w-sm flex-col gap-4">
+                            {({ errors, processing }) => (
+                                <>
+                                    <Field label={t('Your name')} error={errors.name}>
+                                        <input
+                                            name="name"
+                                            autoComplete="name"
+                                            maxLength={100}
+                                            required
+                                            defaultValue={user.name}
+                                            className={input}
+                                        />
+                                    </Field>
+                                    <button disabled={processing} className={`${primaryButton} self-start`}>
+                                        {t('Save')}
+                                    </button>
+                                </>
+                            )}
+                        </Form>
+                    </Section>
+                    <Section
+                        title={t('Notifications')}
+                        text={t('Hear about comments and news on prints, even when this page is closed.')}
+                    >
+                        <PushToggle settings={push} />
+                    </Section>
+                    <Section title={t('Addresses')} text={t('Pick one of them when you submit a print.')}>
+                        <AddressBook kind="delivery" addresses={addresses} />
+                        <AddressBook kind="billing" addresses={addresses} />
+                    </Section>
+                    <Section
+                        title={t('Passkeys')}
+                        text={t('Log in with your fingerprint, face or screen lock. Your password keeps working.')}
+                    >
+                        {passkeys.length > 0 && (
+                            <ul className="flex flex-col gap-3 text-sm">
+                                {passkeys.map((passkey) => (
+                                    <li key={passkey.id} className="flex items-center justify-between gap-3">
+                                        <span>
+                                            <span className="block font-medium">{passkey.name}</span>
+                                            <span className="text-stone-600">
+                                                {passkey.last_used_at
+                                                    ? t('Last used on :date', { date: day(passkey.last_used_at) })
+                                                    : t('Added on :date', { date: day(passkey.created_at) })}
+                                            </span>
                                         </span>
-                                    </span>
-                                    <Link
-                                        href={`/account/passkeys/${passkey.id}`}
-                                        method="delete"
-                                        as="button"
-                                        preserveScroll
-                                        onBefore={() =>
-                                            confirm(t('Remove this passkey? You can no longer log in with it.'))
-                                        }
-                                        className="cursor-pointer rounded-md border border-stone-300 bg-white px-2.5 py-1 text-xs font-medium hover:bg-stone-100"
-                                    >
-                                        {t('Remove')}
-                                    </Link>
-                                </li>
-                            ))}
-                        </ul>
-                    )}
-                    <PasskeyButton label="Add a passkey" action={addPasskey} />
-                </section>
-                <Form
-                    action="/account/password"
-                    method="put"
-                    resetOnSuccess
-                    resetOnError
-                    className="flex flex-col gap-4"
-                >
-                    {({ errors, processing }) => (
-                        <>
-                            <h2 className="font-semibold">{t('Change your password')}</h2>
-                            <Field label={t('Current password')} error={errors.current_password}>
-                                <input
-                                    name="current_password"
-                                    type="password"
-                                    autoComplete="current-password"
-                                    required
-                                    className={input}
-                                />
-                            </Field>
-                            <NewPassword error={errors.password} />
-                            <button disabled={processing} className={`${primaryButton} self-start`}>
-                                {t('Change password')}
-                            </button>
-                        </>
-                    )}
-                </Form>
+                                        <Link
+                                            href={`/account/passkeys/${passkey.id}`}
+                                            method="delete"
+                                            as="button"
+                                            preserveScroll
+                                            onBefore={() =>
+                                                confirm(t('Remove this passkey? You can no longer log in with it.'))
+                                            }
+                                            className="cursor-pointer rounded-md border border-stone-300 bg-white px-2.5 py-1 text-xs font-medium hover:bg-stone-100"
+                                        >
+                                            {t('Remove')}
+                                        </Link>
+                                    </li>
+                                ))}
+                            </ul>
+                        )}
+                        <div className="self-start">
+                            <PasskeyButton label="Add a passkey" action={addPasskey} />
+                        </div>
+                    </Section>
+                    <Section title={t('Password')} text={t('Changing it logs out your other devices.')}>
+                        <PasswordForm />
+                    </Section>
+                </div>
             </div>
         </AppLayout>
+    );
+}
+
+function Section({ title, text, children }: { title: string; text: string; children: ReactNode }) {
+    return (
+        <section aria-label={title} className="grid gap-4 p-5 md:grid-cols-[16rem_1fr] md:gap-10 md:p-6">
+            <div className="flex flex-col gap-1">
+                <h2 className="font-semibold">{title}</h2>
+                <p className="text-sm text-stone-600">{text}</p>
+            </div>
+            <div className="flex min-w-0 flex-col gap-6">{children}</div>
+        </section>
+    );
+}
+
+function PasswordForm() {
+    const t = useT();
+    const [open, setOpen] = useState(false);
+
+    if (!open) {
+        return (
+            <button type="button" onClick={() => setOpen(true)} className={`${secondaryButton} self-start`}>
+                {t('Change password')}
+            </button>
+        );
+    }
+
+    return (
+        <Form
+            action="/account/password"
+            method="put"
+            resetOnSuccess
+            resetOnError
+            onSuccess={() => setOpen(false)}
+            className="flex max-w-sm flex-col gap-4"
+        >
+            {({ errors, processing }) => (
+                <>
+                    <Field label={t('Current password')} error={errors.current_password}>
+                        <input
+                            name="current_password"
+                            type="password"
+                            autoComplete="current-password"
+                            required
+                            className={input}
+                        />
+                    </Field>
+                    <NewPassword error={errors.password} />
+                    <button disabled={processing} className={`${primaryButton} self-start`}>
+                        {t('Change password')}
+                    </button>
+                </>
+            )}
+        </Form>
     );
 }

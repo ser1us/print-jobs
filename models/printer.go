@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"slices"
+	"strings"
 	"time"
 
 	"go.laravel.com/model"
@@ -63,4 +64,20 @@ func MaxColors(printers []Printer) int {
 	}
 
 	return most
+}
+
+// SlotAt returns the part of a Spoolman location after the printer's name, like "T2" for
+// "Snapmaker U1 T2", and whether the location is on this printer at all.
+func (p Printer) SlotAt(location string) (string, bool) {
+	if len(location) < len(p.Name) || !strings.EqualFold(location[:len(p.Name)], p.Name) {
+		return "", false
+	}
+	slot := location[len(p.Name):]
+
+	return strings.TrimSpace(slot), slot == "" || slot[0] == ' '
+}
+
+// HasTray reports whether a tray that OpenSpoolman writes as SERIAL_AMS_TRAY is in this printer.
+func (p Printer) HasTray(tray string) bool {
+	return p.Serial != "" && strings.HasPrefix(strings.ToLower(tray), strings.ToLower(p.Serial)+"_")
 }

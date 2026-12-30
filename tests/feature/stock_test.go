@@ -63,7 +63,14 @@ func TestTheActiveTrayCountsMoreThanAnOldLocation(t *testing.T) {
 		AssertProp("stock.8.locations", []any{"Mini"}).
 		AssertProp("stock.9.locations", []any{"Large T2"}).
 		AssertPropMissing("printers.0.serial")
-	client.ActingAs(&boss).Get("/printers").AssertProp("printers.0.serial", "SERIAL1")
+	client.ActingAs(&boss).Get("/printers").AssertProp("printers.0.serial", "SERIAL1").LoadDeferredProps().
+		AssertPropCount("loaded.1", 1).
+		AssertProp("loaded.1.0.id", 8).
+		AssertProp("loaded.1.0.slot", "").
+		AssertPropCount("loaded.2", 1).
+		AssertProp("loaded.2.0.filament.name", "Red").
+		AssertProp("loaded.2.0.remaining", 500).
+		AssertProp("loaded.2.0.slot", "T2")
 }
 
 func TestCustomersCanOrderMoreThanIsInStock(t *testing.T) {

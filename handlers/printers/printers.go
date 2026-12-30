@@ -57,7 +57,7 @@ func Index(r *web.Request) *web.Response {
 		list[i] = listed{Printer: printer, Serial: printer.Serial}
 	}
 
-	return inertia.Render("Printers", inertia.Props{"printers": list})
+	return inertia.Render("Printers", inertia.Props{"printers": list, "loaded": inertia.Defer(loaded)})
 }
 
 func Store(r *web.Request) *web.Response {

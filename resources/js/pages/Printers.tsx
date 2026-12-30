@@ -1,16 +1,19 @@
 import { Link, useForm } from '@inertiajs/react';
 import { useEffect, useRef, useState, type SubmitEvent } from 'react';
-import { Field, input, primaryButton } from '../components/ui';
+import { Field, input, primaryButton, Swatch } from '../components/ui';
 import { useT } from '../lang';
 import AppLayout from '../layouts/AppLayout';
-import type { Printer as PublicPrinter } from '../types/print';
+import type { Filament, Printer as PublicPrinter } from '../types/print';
 
 type Printer = PublicPrinter & { serial: string };
+type LoadedSpool = { id: number; filament: Filament; remaining: number; slot: string };
+/** By printer id. It is null when Spoolman can't be reached, and undefined while loading. */
+type Loaded = Record<number, LoadedSpool[]> | null;
 
 const smallButton =
     'cursor-pointer rounded-md border border-stone-300 bg-white px-2.5 py-1 text-xs font-medium hover:bg-stone-100';
 
-export default function Printers({ printers }: { printers: Printer[] }) {
+export default function Printers({ printers, loaded }: { printers: Printer[]; loaded?: Loaded }) {
     const t = useT();
     const [editing, setEditing] = useState<Printer | 'new' | null>(null);
 
@@ -61,6 +64,7 @@ export default function Printers({ printers }: { printers: Printer[] }) {
                                         {t('Remove')}
                                     </Link>
                                 </span>
+                                <LoadedSpools spools={loaded && (loaded[printer.id] ?? [])} />
                             </li>
                         ))}
                     </ul>
@@ -73,6 +77,43 @@ export default function Printers({ printers }: { printers: Printer[] }) {
                 <PrinterDialog printer={editing === 'new' ? undefined : editing} onClose={() => setEditing(null)} />
             )}
         </AppLayout>
+    );
+}
+
+function LoadedSpools({ spools }: { spools?: LoadedSpool[] | null }) {
+    const t = useT();
+    if (!spools?.length) {
+        return (
+            <p className="w-full text-stone-600">
+                {t(
+                    spools === undefined
+                        ? 'Checking stock…'
+                        : spools === null
+                          ? 'Stock unavailable'
+                          : 'Spoolman shows no spool in this printer.',
+                )}
+            </p>
+        );
+    }
+
+    return (
+        <ul aria-label={t('Loaded spools')} className="flex w-full flex-col gap-2">
+            {spools.map(({ id, filament, remaining, slot }) => (
+                <li key={id} className="flex items-center gap-3">
+                    <Swatch colors={filament.colors} />
+                    <span className="min-w-0 flex-1 break-words">
+                        <span className="block">
+                            {slot && <strong className="font-medium">{slot} · </strong>}
+                            {filament.name}
+                        </span>
+                        <span className="text-stone-600">
+                            {filament.vendor} {filament.material} ·{' '}
+                            {t(':grams g left', { grams: Math.floor(remaining) })} · {t('Spool #:id', { id })}
+                        </span>
+                    </span>
+                </li>
+            ))}
+        </ul>
     );
 }
 

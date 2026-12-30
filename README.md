@@ -208,7 +208,7 @@ All settings are in `.env`, which is never committed. With `APP_ENV=local` you c
 ## Ideas and contributions
 
 Got an idea? Open it in the [Discussions](https://github.com/ser1us/print-jobs/discussions). I'm not accepting pull
-requests for now, so they are turned off. The code is under the MIT license, so feel free to fork it.
+requests for now, so only the automatic library updates can open them. The code is under the MIT license, so feel free to fork it.
 
 ## AI and no guarantee
 

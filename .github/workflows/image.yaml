@@ -3,10 +3,11 @@ name: Image
 on:
     push:
         branches: [main]
+    pull_request:
     workflow_dispatch:
 
 concurrency:
-    group: image
+    group: image-${{ github.ref }}
     cancel-in-progress: true
 
 jobs:
@@ -31,6 +32,8 @@ jobs:
 
     publish:
         needs: check
+        # A pull request is only tested, and never becomes an image.
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         runs-on: ubuntu-latest
         permissions:
             contents: read

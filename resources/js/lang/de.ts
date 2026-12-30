@@ -309,4 +309,5 @@ export const de = {
     Year: 'Jahr',
     'Confirm payment': 'Zahlung bestätigen',
     'Not paid after all': 'Doch nicht bezahlt',
+    'loaded: :count of :total': 'eingelegt: :count von :total',
 } as const;

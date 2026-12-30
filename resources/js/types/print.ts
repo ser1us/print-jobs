@@ -174,6 +174,18 @@ export function misfit(print: Print, printer: Printer, filamentIds: number[]): '
     return new Set(filamentIds).size > printer.colors ? 'too many colours' : null;
 }
 
+/**
+ * How many of a print's filaments are on a printer. Spoolman's locations start with the name of
+ * the printer there, like "Snapmaker U1 T2".
+ */
+export function loadedOn(printer: Printer, filamentIds: number[], stock?: Stock): number {
+    const name = printer.name.toLowerCase();
+
+    return [...new Set(filamentIds)].filter((id) =>
+        stock?.[id]?.locations.some((location) => `${location.toLowerCase()} `.startsWith(`${name} `)),
+    ).length;
+}
+
 /** The filaments to load, adding up the grams of colours that share one. */
 export function uniqueFilaments(print: Print): (Filament & { grams: number })[] {
     const byId = new Map<number, Filament & { grams: number }>();

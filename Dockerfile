@@ -16,10 +16,15 @@ ARG TARGETOS TARGETARCH
 RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
     CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags="-s -w" -o /print-jobs .
 
+FROM docker.io/library/alpine:3.24 AS su-exec
+RUN apk add --no-cache su-exec
+
 # Nothing runs in this stage, so it also builds for a NAS with another processor.
 FROM docker.io/library/alpine:3.24
 WORKDIR /app
+COPY --from=su-exec /sbin/su-exec /sbin/su-exec
+COPY --chmod=755 deploy/start.sh /app/start.sh
 COPY --from=binary /print-jobs /app/print-jobs
 COPY --from=assets /src/public /app/public
 USER 1000:1000
-ENTRYPOINT ["/app/print-jobs"]
+ENTRYPOINT ["/app/start.sh"]

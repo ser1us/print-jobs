@@ -176,7 +176,7 @@ export default function Show(props: Props) {
                         <>
                             <div className="flex flex-col gap-1.5 border-t border-stone-200 pt-6 text-sm">
                                 <span className="font-medium">{t('Printer')}</span>
-                                <PrinterSelect print={print} printers={printers} />
+                                <PrinterSelect print={print} printers={printers} stock={stock} />
                             </div>
                             <ReviewForm key={print.status} print={print} />
                         </>

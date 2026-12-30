@@ -81,50 +81,33 @@ x-app: &app
     read_only: true
     tmpfs:
         - /tmp
+    # Starts as root to give the data folder to the app's user, and then continues as that user.
+    user: root
     cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, SETUID, SETGID]
     security_opt: ['no-new-privileges:true']
     logging: &logging
         driver: json-file
         options: { max-size: 10m, max-file: '3' }
 
 services:
-    # Runs once per start: creates the data folder and gives it to the app's user.
-    setup:
-        <<: *app
-        user: root
-        cap_add: [CHOWN, DAC_OVERRIDE]
-        entrypoint: ['/bin/sh', '-ec']
-        command: ['cd /app/storage && mkdir -p app framework logs && chown -R 1000:1000 .']
-        restart: 'no'
-
-    # Runs once per start: updates the database, and prints a link while the owner has no password.
-    migrate:
-        <<: *app
-        entrypoint: ['/bin/sh', '-ec']
-        command: ['/app/print-jobs migrate --force && /app/print-jobs owner:link']
-        restart: 'no'
-        depends_on:
-            setup: { condition: service_completed_successfully }
-
+    # Brings the database up to date when it starts, and prints a link while the owner has no password.
     app:
         <<: *app
         restart: unless-stopped
         stop_grace_period: 30s
-        depends_on:
-            migrate: { condition: service_completed_successfully }
         healthcheck:
             test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:8000/up']
             interval: 10s
             timeout: 5s
             retries: 6
+            start_period: 2m
 
     worker:
         <<: *app
         command: ['queue:work']
         restart: unless-stopped
         stop_grace_period: 30s
-        depends_on:
-            migrate: { condition: service_completed_successfully }
 
     # Gives the app its public https address. No port is opened on the NAS or the router.
     tailscale:
@@ -189,7 +172,7 @@ HOME_ASSISTANT_WEBHOOK_URL=
 Then start it, and open the link in the log to set the owner's password:
 
     docker compose up -d
-    docker compose logs migrate
+    docker compose logs app
 
 [deploy/README.md](deploy/README.md) explains how to prepare Tailscale for the public address, the steps on a UGREEN
 NAS, updates and backups. Both files are also in [deploy](deploy).

@@ -277,7 +277,7 @@ export default function Board({ prints, drafts, printers, unread, debts, paid, s
                                                 }
                                             />
                                             {column.status !== 'collected' && column.status !== 'declined' && (
-                                                <PrinterSelect print={print} printers={printers} />
+                                                <PrinterSelect print={print} printers={printers} stock={stock} />
                                             )}
                                             <div className="flex flex-wrap gap-2">
                                                 {column.next && (

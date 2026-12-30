@@ -4,6 +4,7 @@
 !bootstrap
 !commands
 !database
+!deploy/start.sh
 !events
 !handlers
 !homeassistant

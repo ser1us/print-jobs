@@ -26,9 +26,9 @@ fi
 
 echo "Starting..."
 if ! docker compose up -d --remove-orphans; then
-    docker compose logs --tail 30 setup migrate app
+    docker compose logs --tail 30 app
     exit 1
 fi
 docker compose ps
 echo
-docker compose logs --no-log-prefix migrate
+docker compose logs --no-log-prefix --tail 30 app

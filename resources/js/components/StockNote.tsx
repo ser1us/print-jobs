@@ -56,7 +56,7 @@ export function StockNote({
             {detail && !warning && queued > 0 && (
                 <span className="block text-stone-600">{t('All open prints need :needed g', { needed })}</span>
             )}
-            {detail && locations.length > 0 && (
+            {locations.length > 0 && (
                 <span className="block text-stone-600">{t('Location: :places', { places: locations.join(', ') })}</span>
             )}
             {(warning || detail) && (

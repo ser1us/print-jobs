@@ -1,7 +1,7 @@
 import { router } from '@inertiajs/react';
 import type { ReactNode } from 'react';
 import { useT } from '../lang';
-import { misfit, statusLabel, type Print, type Printer } from '../types/print';
+import { loadedOn, misfit, statusLabel, type Print, type Printer, type Stock } from '../types/print';
 
 export const primaryButton =
     'inline-flex cursor-pointer items-center justify-center rounded-md bg-teal-700 px-4 py-2 text-sm font-medium text-white hover:bg-teal-800 disabled:cursor-default disabled:opacity-50';
@@ -38,7 +38,7 @@ export function Swatch({ colors }: { colors: string[] }) {
     return <span className="size-6 shrink-0 rounded-full border border-stone-300" style={{ background }} />;
 }
 
-export function PrinterSelect({ print, printers }: { print: Print; printers: Printer[] }) {
+export function PrinterSelect({ print, printers, stock }: { print: Print; printers: Printer[]; stock?: Stock }) {
     const t = useT();
     const ids = print.filaments?.map((filament) => filament.id) ?? [];
     const chosen = printers.find((printer) => printer.id === print.printer_id);
@@ -61,11 +61,15 @@ export function PrinterSelect({ print, printers }: { print: Print; printers: Pri
                 <option value="">{t('No printer chosen')}</option>
                 {printers.map((printer) => {
                     const reason = misfit(print, printer, ids);
+                    const loaded = loadedOn(printer, ids, stock);
 
                     return (
                         <option key={printer.id} value={printer.id}>
                             {printer.name}
                             {reason && ` (${t(reason)})`}
+                            {!reason &&
+                                loaded > 0 &&
+                                ` (${t('loaded: :count of :total', { count: loaded, total: new Set(ids).size })})`}
                         </option>
                     );
                 })}

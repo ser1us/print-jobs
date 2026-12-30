@@ -38,13 +38,11 @@ Keep `.env` private, and keep the same `APP_KEY` for good.
     # put .env here
     sudo docker compose up -d
 
-`setup` and `migrate` stop after a few seconds. That's normal: they only prepare the start.
-
 ## 4. Set the owner's password
 
-Open the log of the `migrate` container, in the Docker app or with:
+Open the log of the `app` container, in the Docker app or with:
 
-    sudo docker compose logs migrate
+    sudo docker compose logs app
 
 It has a link for each address in `ADMIN_EMAILS` that has no password yet. The link works once, for 7 days.
 Restarting the project makes a new one.
@@ -54,21 +52,27 @@ Tailscale console and choose "Disable key expiry". Otherwise the address stops w
 
 ## Update
 
-This keeps a copy of the data, because an update can change the database:
+Use the update button of the UGREEN Docker app, or:
 
     cd /volume1/docker/print-jobs
     sudo docker compose pull
-    sudo docker compose down
-    sudo cp -a data "data-$(date +%F-%H%M%S)"
     sudo docker compose up -d
 
-Delete old copies yourself when you no longer need them.
+The app brings its database up to date when it starts. If that changes something, it first saves a copy in
+`data/backups`. Delete old copies yourself when you no longer need them.
+
+To go back to a copy, stop the project, move `database.sqlite`, `database.sqlite-wal` and `database.sqlite-shm` out of
+`data`, and copy the backup to `data/database.sqlite`. Then start the version from before the update: replace `latest` in
+`compose.yaml` with the commit it was built from.
+
+If your `compose.yaml` still has `setup` and `migrate`, it keeps working. To get rid of the two, replace it with the
+[current one](compose.yaml) and run `sudo docker compose up -d --remove-orphans`.
 
 ## Good to know
 
 - `data` holds the database and the uploads, so include it in the NAS backup.
 - If something doesn't work: `sudo docker compose ps` and `sudo docker compose logs --tail 50 app tailscale`.
-- A new link for a forgotten owner password: `sudo docker compose exec app /app/print-jobs owner:link --reset`
+- A new link for a forgotten owner password: `sudo docker compose exec -u 1000 app /app/print-jobs owner:link --reset`
 - After changing `.env`, run `sudo docker compose up -d`. A plain restart keeps the old settings.
 - Passkeys belong to the address in `APP_URL`. If it changes, people log in with their password and add new ones.
 - Admins add their printers on the Printers page. An installation from before that page keeps the two printers that were
@@ -82,3 +86,5 @@ Delete old copies yourself when you no longer need them.
 Instead of steps 3 and 4, `./deploy/deploy.sh user@nas-address` does everything over SSH, and running it again updates
 the app. It reads the settings from `.env.production` in the project folder. Set `NAS_PORT` for another SSH port, and
 `NAS_DIR` for another folder than `/volume1/docker/print-jobs`.
+- If a spool's location in Spoolman starts with the name of a printer, like `Snapmaker U1 T2`, the board shows that its
+  filament is loaded there. The names have to match those on the Printers page.

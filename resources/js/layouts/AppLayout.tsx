@@ -27,10 +27,11 @@ export default function AppLayout({
         document.documentElement.lang = locale;
     }, [locale]);
 
-    const width = wide ? 'max-w-[100rem]' : 'max-w-5xl';
+    // The side panel stays in the same place on every page of an admin.
+    const width = wide || props.auth.admin ? 'max-w-[112rem]' : 'max-w-5xl';
 
     return (
-        <div className="min-h-screen bg-stone-50 text-stone-900">
+        <div className="flex min-h-screen flex-col bg-stone-50 text-stone-900">
             <Head title={title} />
             <header className="border-b border-stone-200 bg-white">
                 <div
@@ -50,21 +51,6 @@ export default function AppLayout({
                                         {t('Unread: :count', { count: props.auth.unread })}
                                     </Link>
                                 )}
-                                {props.auth.admin && (
-                                    <Link href="/printers" className="hover:underline">
-                                        {t('Printers')}
-                                    </Link>
-                                )}
-                                {props.auth.admin && (
-                                    <Link href="/people" className="hover:underline">
-                                        {t('People')}
-                                        {props.auth.pending > 0 && (
-                                            <span className="ml-1.5 rounded-full bg-amber-200 px-2 py-0.5 text-xs font-medium text-amber-950">
-                                                {t(':count new', { count: props.auth.pending })}
-                                            </span>
-                                        )}
-                                    </Link>
-                                )}
                                 <Link href="/account" className="hover:underline">
                                     <span className="hidden sm:inline">{props.auth.user.name}</span>
                                     <span className="sm:hidden">{t('Account')}</span>
@@ -79,15 +65,53 @@ export default function AppLayout({
                     </div>
                 </div>
             </header>
-            <main className={`mx-auto flex ${width} flex-col gap-6 px-4 py-8`}>
-                {typeof status === 'string' && (
-                    <p role="status" className="rounded-md bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
-                        {status}
-                    </p>
-                )}
-                {children}
-            </main>
+            <div className={`mx-auto w-full flex-1 ${width} ${props.auth.admin ? 'lg:flex' : ''}`}>
+                {props.auth.admin && <AdminNav pending={props.auth.pending} />}
+                <main className={`flex min-w-0 flex-1 flex-col gap-6 px-4 py-8 ${wide ? '' : 'max-w-5xl'}`}>
+                    {typeof status === 'string' && (
+                        <p role="status" className="rounded-md bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
+                            {status}
+                        </p>
+                    )}
+                    {children}
+                </main>
+            </div>
         </div>
+    );
+}
+
+function AdminNav({ pending }: { pending: number }) {
+    const t = useT();
+    const path = usePage().url.split('?')[0];
+    const links = [
+        { href: '/', label: t('Board'), current: path === '/' || path.startsWith('/prints') },
+        { href: '/printers', label: t('Printers'), current: path === '/printers' },
+        { href: '/people', label: t('People'), current: path === '/people', badge: pending },
+    ];
+
+    return (
+        <nav
+            aria-label={t('Administration')}
+            className="border-b border-stone-200 bg-white text-sm lg:w-44 lg:shrink-0 lg:border-r lg:border-b-0 lg:bg-transparent"
+        >
+            <div className="flex gap-1 overflow-x-auto p-2 lg:sticky lg:top-0 lg:flex-col lg:py-8">
+                {links.map(({ href, label, current, badge = 0 }) => (
+                    <Link
+                        key={href}
+                        href={href}
+                        aria-current={current ? 'page' : undefined}
+                        className="flex shrink-0 items-center justify-between gap-2 rounded-md px-3 py-2 text-stone-700 hover:bg-stone-100 aria-[current=page]:bg-teal-50 aria-[current=page]:font-medium aria-[current=page]:text-teal-950"
+                    >
+                        {label}
+                        {badge > 0 && (
+                            <span className="rounded-full bg-amber-200 px-2 py-0.5 text-xs font-medium whitespace-nowrap text-amber-950">
+                                {t(':count new', { count: badge })}
+                            </span>
+                        )}
+                    </Link>
+                ))}
+            </div>
+        </nav>
     );
 }
 

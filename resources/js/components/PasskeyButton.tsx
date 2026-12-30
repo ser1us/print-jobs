@@ -1,6 +1,7 @@
 import { usePage } from '@inertiajs/react';
 import { useState } from 'react';
 import { useT, type Text } from '../lang';
+import { secondaryButton } from './ui';
 import { failureOf, passkeysSupported, type PasskeyFailure } from '../passkeys';
 
 const messages: Record<PasskeyFailure, Text | null> = {
@@ -34,12 +35,7 @@ export function PasskeyButton({ label, action }: { label: Text; action: () => Pr
 
     return (
         <div className="flex flex-col gap-1.5">
-            <button
-                type="button"
-                disabled={busy}
-                onClick={() => void run()}
-                className="cursor-pointer rounded-md border border-stone-300 bg-white px-4 py-2 text-sm font-medium hover:bg-stone-100 disabled:cursor-default disabled:opacity-50"
-            >
+            <button type="button" disabled={busy} onClick={() => void run()} className={secondaryButton}>
                 {t(label)}
             </button>
             {problem && (

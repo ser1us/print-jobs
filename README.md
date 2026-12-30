@@ -20,6 +20,7 @@ and who still has to pay.
   to four for a multicolour model.
 - Get a rough price for filament and electricity right away. Your work and time are added on top.
 - Pick the print up or have it sent, with saved delivery and billing addresses.
+- Say by when you need it, and ask for a quote: nothing is printed until you accept the price.
 - Order an earlier print again.
 - See how many prints come first.
 
@@ -30,6 +31,8 @@ and who still has to pay.
 - Delivery fees by weight, and Swiss Post tracking for prints that are sent.
 - See if there is enough filament for everything in the queue, with a link to search for more in a shop.
 - A printer is suggested by size and number of colours. Add your own printers on the Printers page.
+- Search all prints by title, person, filament, notes or number.
+- Statistics for each year: income, orders, filament, customers and printers.
 - Comments on each print, so questions don't get lost in a chat, and a list of the ones you haven't read.
 
 **Getting paid**

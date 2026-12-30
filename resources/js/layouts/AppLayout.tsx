@@ -1,4 +1,4 @@
-import { Head, Link, router, usePage } from '@inertiajs/react';
+import { Form, Head, Link, router, usePage } from '@inertiajs/react';
 import { useEffect, type ReactNode } from 'react';
 import { useLocale, useT } from '../lang';
 import { currentEndpoint } from '../push';
@@ -6,7 +6,7 @@ import { currentEndpoint } from '../push';
 interface SharedProps {
     [key: string]: unknown;
     name: string;
-    auth: { user: { name: string } | null; admin: boolean; pending: number; unread: number };
+    auth: { user: { name: string; access: string } | null; admin: boolean; pending: number; unread: number };
 }
 
 export default function AppLayout({
@@ -40,6 +40,7 @@ export default function AppLayout({
                     <Link href="/" className="font-semibold">
                         {props.name}
                     </Link>
+                    {(props.auth.admin || props.auth.user?.access === 'approved') && <SearchBox />}
                     <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-stone-600">
                         {props.auth.user && (
                             <>
@@ -80,11 +81,39 @@ export default function AppLayout({
     );
 }
 
+function SearchBox() {
+    const t = useT();
+    const url = usePage().url;
+    const query = url.startsWith('/search') ? (new URLSearchParams(url.split('?')[1]).get('q') ?? '') : '';
+
+    return (
+        <Form
+            action="/search"
+            method="get"
+            role="search"
+            className="order-last w-full sm:order-none sm:w-auto sm:flex-1"
+        >
+            <input
+                key={query}
+                type="search"
+                name="q"
+                required
+                maxLength={200}
+                defaultValue={query}
+                aria-label={t('Search prints')}
+                placeholder={t('Search prints')}
+                className="w-full rounded-md border border-stone-300 bg-white px-3 py-1.5 text-sm sm:max-w-xs"
+            />
+        </Form>
+    );
+}
+
 function AdminNav({ pending }: { pending: number }) {
     const t = useT();
     const path = usePage().url.split('?')[0];
     const links = [
-        { href: '/', label: t('Board'), current: path === '/' || path.startsWith('/prints') },
+        { href: '/', label: t('Board'), current: path === '/' || path.startsWith('/prints/') },
+        { href: '/statistics', label: t('Statistics'), current: path === '/statistics' },
         { href: '/printers', label: t('Printers'), current: path === '/printers' },
         { href: '/delivery-fees', label: t('Delivery fees'), current: path === '/delivery-fees' },
         { href: '/people', label: t('People'), current: path === '/people', badge: pending },

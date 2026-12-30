@@ -27,9 +27,12 @@ import (
 
 type NewSubmission struct {
 	// FilamentIDs holds one filament for each colour of the model.
-	FilamentIDs []int64 `json:"filament_ids"`
-	Quantity    int     `json:"quantity"`
-	Notes       *string `json:"notes"`
+	FilamentIDs []int64    `json:"filament_ids"`
+	Quantity    int        `json:"quantity"`
+	Notes       *string    `json:"notes"`
+	NeededBy    *date.Date `json:"needed_by"`
+	// QuoteRequested means that nothing is printed until the customer accepts the price.
+	QuoteRequested bool `json:"quote_requested"`
 	// DeliveryAddressID is nil when the customer picks the print up.
 	DeliveryAddressID *int64 `json:"delivery_address_id"`
 	BillingAddressID  *int64 `json:"billing_address_id"`
@@ -40,6 +43,7 @@ func (f *NewSubmission) Rules() validation.Rules {
 		rule.Field(&f.FilamentIDs, rule.Required, rule.Max(64)),
 		rule.Field(&f.Quantity, rule.Required, rule.Min(1), rule.Max(100)),
 		rule.Field(&f.Notes, rule.Max(2000)),
+		rule.Field(&f.NeededBy, rule.TodayOrAfter),
 	)
 }
 
@@ -111,6 +115,8 @@ func Store(r *web.Request) *web.Response {
 	print.Filaments = &db.JSON[[]models.PrintFilament]{V: chosen}
 	print.Quantity = form.Quantity
 	print.Notes = form.Notes
+	print.NeededBy = form.NeededBy
+	print.QuoteRequested = form.QuoteRequested
 	print.DeliveryAddress = delivery
 	print.BillingAddress = billing
 	print.Status = models.PrintSubmitted
@@ -122,7 +128,7 @@ func Store(r *web.Request) *web.Response {
 	if user := models.CurrentUser(r); !models.IsOwner(r, user) {
 		jobs.DispatchNotifyAdmin(r, func(ctx context.Context) jobs.NotifyAdmin {
 			return jobs.NotifyAdmin{
-				Title:   lang.Get(ctx, "New print to review"),
+				Title:   title(ctx, &print),
 				Message: fmt.Sprintf("%s: %s", user.Name, print.Title),
 				Path:    fmt.Sprintf("/prints/%d", print.ID),
 			}
@@ -132,6 +138,14 @@ func Store(r *web.Request) *web.Response {
 	inertia.Flash(r, "status", lang.Get(r, "Sent! You'll see the final price here once it's been checked."))
 
 	return web.RedirectRoute("prints.show", &print)
+}
+
+func title(ctx context.Context, print *models.Print) string {
+	if print.QuoteRequested {
+		return lang.Get(ctx, "New quote to make")
+	}
+
+	return lang.Get(ctx, "New print to review")
 }
 
 // findAddress copies one of the customer's own addresses, or returns nil when none was chosen.

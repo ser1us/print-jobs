@@ -1,6 +1,6 @@
 import { Link, router, usePoll } from '@inertiajs/react';
 import { useRef, useState, type DragEvent } from 'react';
-import { Field, input, primaryButton, PrinterSelect, Swatch } from '../../components/ui';
+import { Field, input, NeededBy, primaryButton, PrinterSelect, Swatch } from '../../components/ui';
 import { Debts } from '../../components/Debts';
 import { UnreadComments } from '../../components/UnreadComments';
 import { StockNote } from '../../components/StockNote';
@@ -37,6 +37,7 @@ interface Column {
 const lanes: Column[][] = [
     [
         { status: 'submitted', title: 'To review', next: { status: 'accepted', label: 'Approve' } },
+        { status: 'quoted', title: 'Quote sent', next: { status: 'accepted', label: 'Accepted in person' } },
         { status: 'declined', title: 'Declined', next: { status: 'submitted', label: 'Review again' } },
     ],
     [{ status: 'accepted', title: 'To print', next: { status: 'printing', label: 'Start printing' } }],
@@ -77,12 +78,20 @@ function accepts(column: Column, print: Print): boolean {
 function canConfirm(print: Print): boolean {
     return (
         print.status !== 'submitted' &&
+        print.status !== 'quoted' &&
         print.status !== 'declined' &&
         print.price_rappen !== null &&
         print.paid_at === null &&
         // A free print has nothing to pay, so there is only something to confirm at the end.
         (print.price_rappen > 0 || print.status === 'collected')
     );
+}
+
+/** Whether approving the print sends its price to the customer first. The server decides the same. */
+function becomesQuote(print: Print, status: PrintStatus, rappen: number): boolean {
+    const accepted = print.quote_accepted_rappen !== null && rappen <= print.quote_accepted_rappen;
+
+    return status === 'quoted' || (print.quote_requested && !accepted);
 }
 
 const smallButton =
@@ -117,6 +126,8 @@ export default function Board({ prints, drafts, printers, deliveryFees, unread, 
     const sendDialog = useRef<HTMLDialogElement>(null);
     usePoll(30_000, { only: ['prints', 'stock', 'unread', 'debts', 'paid', 'auth'] });
 
+    const together = Math.round((Number(price) + (pricing?.print.delivery_address ? Number(delivery) : 0)) * 100);
+    const asksCustomer = pricing !== null && becomesQuote(pricing.print, pricing.status, together);
     const held = prints.find((print) => print.id === dragged);
     const shown = prints.map((print) => (print.id === moving?.id ? { ...print, ...moving.change } : print));
 
@@ -490,7 +501,7 @@ export default function Board({ prints, drafts, printers, deliveryFees, unread, 
                             <p className="text-sm">
                                 <strong>
                                     {t('Together :price', {
-                                        price: francs(Math.round((Number(price) + Number(delivery)) * 100)),
+                                        price: francs(together),
                                     })}
                                 </strong>{' '}
                                 <span className="text-stone-600">
@@ -505,14 +516,24 @@ export default function Board({ prints, drafts, printers, deliveryFees, unread, 
                                   price: francs(pricing.print.estimate_rappen),
                               })
                             : t('There is no material estimate for this print.')}{' '}
-                        {t('The customer sees this price and can pay it right away.')}
+                        {t(
+                            asksCustomer
+                                ? 'The customer has to accept this price before you print.'
+                                : 'The customer sees this price and can pay it right away.',
+                        )}
                     </p>
                     <div className="flex justify-end gap-3">
                         <button type="button" onClick={() => priceDialog.current?.close()} className={smallButton}>
                             {t('Cancel')}
                         </button>
                         <button className={primaryButton}>
-                            {t(pricing?.status === 'accepted' ? 'Approve print' : 'Save and move')}
+                            {t(
+                                asksCustomer
+                                    ? 'Send quote'
+                                    : pricing?.status === 'accepted'
+                                      ? 'Approve print'
+                                      : 'Save and move',
+                            )}
                         </button>
                     </div>
                 </form>
@@ -556,6 +577,15 @@ function Card({ print, stock, unread }: { print: Print; stock?: Stock; unread: n
                     ))}
                 </ul>
             )}
+            {print.needed_by && (
+                <p>
+                    <NeededBy print={print} />
+                </p>
+            )}
+            {print.status === 'submitted' && print.quote_requested && (
+                <p className="font-medium text-teal-800">{t('Wants a quote first')}</p>
+            )}
+            {print.quote_declined && <p className="text-red-700">{t('Turned down by the customer')}</p>}
             {print.delivery_address && (
                 <p className="break-words">
                     {t('Send to :town', { town: `${print.delivery_address.zip} ${print.delivery_address.city}` })}
@@ -589,7 +619,7 @@ function Card({ print, stock, unread }: { print: Print; stock?: Stock; unread: n
                           ? francs(price)
                           : t('about :price material', { price: francs(price) })}
                 </span>
-                {final && (
+                {final && print.status !== 'quoted' && (
                     <span className={print.paid_at ? 'text-emerald-800' : 'text-amber-800'}>
                         {t(print.paid_at ? 'Paid' : 'Not paid')}
                     </span>

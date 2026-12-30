@@ -42,9 +42,10 @@ func unreadComments(ctx context.Context, user *models.User) ([]unreadComment, er
 }
 
 // printsAhead returns, by print ID, how many prints come before each one that still waits. The
-// ones on a printer count for everybody, and the rest go in the order they were sent.
+// ones on a printer count for everybody, and the rest go in the order they were sent. Quotes that
+// wait for an answer don't hold anybody up.
 func printsAhead(ctx context.Context) (map[int64]int, error) {
-	queue, err := model.Query[models.Print]().WhereIn("status", models.QueuedStatuses).
+	queue, err := model.Query[models.Print]().WhereIn("status", models.QueuedStatuses).WhereNe("status", models.PrintQuoted).
 		OrderBy("submitted_at").OrderBy("id").Get(ctx)
 	if err != nil {
 		return nil, err

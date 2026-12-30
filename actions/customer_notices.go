@@ -21,7 +21,9 @@ func TellCustomer(ctx context.Context, print *models.Print, before models.PrintS
 	switch {
 	case print.Status == before:
 		return
-	case print.Status == models.PrintAccepted && !before.NeedsPrice():
+	case print.Status == models.PrintQuoted:
+		title = func(ctx context.Context) string { return lang.Get(ctx, "Your quote is ready") }
+	case print.Status == models.PrintAccepted && (!before.NeedsPrice() || before == models.PrintQuoted):
 		title = func(ctx context.Context) string { return lang.Get(ctx, "Your print is approved") }
 	case print.Status == models.PrintDone && before != models.PrintCollected && !delivery:
 		title = func(ctx context.Context) string { return lang.Get(ctx, "Your print is ready for pickup") }
@@ -35,7 +37,7 @@ func TellCustomer(ctx context.Context, print *models.Print, before models.PrintS
 
 	PushToCustomer(ctx, print, func(ctx context.Context) push.Message {
 		body := print.Title
-		if print.Status == models.PrintAccepted && print.PriceRappen != nil {
+		if (print.Status == models.PrintAccepted || print.Status == models.PrintQuoted) && print.PriceRappen != nil {
 			body += fmt.Sprintf(" · CHF %.2f", float64(*print.PriceRappen)/100)
 		}
 

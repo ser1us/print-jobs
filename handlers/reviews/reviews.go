@@ -52,10 +52,13 @@ func Update(r *web.Request) *web.Response {
 	}
 
 	before := print.Status
-	print.MoveTo(form.Status, form.Reason)
 	print.PriceRappen, print.DeliveryRappen = nil, nil
 	if form.Price != nil {
 		print.SetPrice(*form.Price, form.Delivery)
+	}
+	print.MoveTo(form.Status, form.Reason)
+	if form.Paid && print.Status == models.PrintQuoted {
+		return web.Invalid("paid", lang.Get(r, "The customer has to accept the quote first."))
 	}
 	print.TrackingCode = nil
 	if form.TrackingCode != nil {

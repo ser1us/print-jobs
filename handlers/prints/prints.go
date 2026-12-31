@@ -280,7 +280,7 @@ func Destroy(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if err := auth.Authorize(r, models.EditPrint(&print)); err != nil {
+	if err := auth.Authorize(r, models.DeletePrint(&print)); err != nil {
 		return web.Fail(err)
 	}
 	if err := model.Delete(r, &print); err != nil {

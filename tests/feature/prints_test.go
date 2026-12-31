@@ -109,7 +109,6 @@ func TestUploadingAndSubmittingAPrint(t *testing.T) {
 		t.Fatalf("unexpected print after submitting: %+v", print)
 	}
 	client.ActingAs(&user).Post(path(print, "/submission"), submission(7)).AssertForbidden()
-	client.ActingAs(&user).Delete(path(print, "")).AssertForbidden()
 }
 
 func TestRejectsUnusableInput(t *testing.T) {

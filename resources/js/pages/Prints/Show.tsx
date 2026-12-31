@@ -20,6 +20,7 @@ import type { PushSettings } from '../../push';
 import type { Address, AddressKind, PostalAddress } from '../../types/address';
 import {
     aheadText,
+    canDelete,
     francs,
     misfit,
     deliveryFee,
@@ -189,14 +190,29 @@ export default function Show(props: Props) {
                         </div>
                     )}
                     {print.status !== 'draft' && print.user?.email === auth.user.email && (
-                        <Link
-                            href={`/prints/${print.id}/reorder`}
-                            method="post"
-                            as="button"
-                            className="cursor-pointer self-start rounded-md border border-stone-300 bg-white px-4 py-2 text-sm font-medium hover:bg-stone-100"
-                        >
-                            {t('Order again')}
-                        </Link>
+                        <div className="flex flex-wrap gap-3">
+                            <Link
+                                href={`/prints/${print.id}/reorder`}
+                                method="post"
+                                as="button"
+                                className={secondaryButton}
+                            >
+                                {t('Order again')}
+                            </Link>
+                            {canDelete(print) && (
+                                <Link
+                                    href={`/prints/${print.id}`}
+                                    method="delete"
+                                    as="button"
+                                    onBefore={() =>
+                                        confirm(t('Delete this print? Its file and comments are gone for good.'))
+                                    }
+                                    className={`${secondaryButton} text-red-700`}
+                                >
+                                    {t('Delete print')}
+                                </Link>
+                            )}
+                        </div>
                     )}
                     {auth.admin && print.status !== 'draft' && (
                         <>

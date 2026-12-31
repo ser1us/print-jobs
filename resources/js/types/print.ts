@@ -173,6 +173,11 @@ export function needsFilament(print: Print): boolean {
     return ['submitted', 'quoted', 'accepted', 'printing'].includes(print.status);
 }
 
+/** Whether the customer can still take the print back. The server decides the same. */
+export function canDelete(print: Print): boolean {
+    return ['draft', 'submitted', 'quoted', 'declined'].includes(print.status) && !print.paid_at;
+}
+
 export function owed(print: Print): boolean {
     return (print.status === 'done' || print.status === 'collected') && !!print.price_rappen && !print.paid_at;
 }

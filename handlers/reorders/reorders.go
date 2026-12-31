@@ -35,6 +35,8 @@ func Store(r *web.Request) *web.Response {
 		Filaments: print.Filaments,
 		Quantity:  print.Quantity,
 		Notes:     print.Notes,
+
+		QuoteRequested: print.QuoteRequested,
 	}
 	name := rand.Text()
 	if draft.FilePath, err = copyFile(r, print.FilePath, name); err != nil {

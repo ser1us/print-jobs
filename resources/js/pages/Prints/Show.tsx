@@ -2,7 +2,16 @@ import { Form, Link, useForm, usePage } from '@inertiajs/react';
 import { lazy, Suspense, useState, type SubmitEvent } from 'react';
 import { AddressDialog, AddressLines, AddressPicker } from '../../components/Addresses';
 import { Comments } from '../../components/Comments';
-import { Field, input, primaryButton, PrinterSelect, StatusBadge, Swatch } from '../../components/ui';
+import {
+    Field,
+    input,
+    NeededBy,
+    primaryButton,
+    PrinterSelect,
+    secondaryButton,
+    StatusBadge,
+    Swatch,
+} from '../../components/ui';
 import { StockNote } from '../../components/StockNote';
 import { Rich, useLocale, useT } from '../../lang';
 import { Tracking } from '../../components/Tracking';
@@ -19,6 +28,7 @@ import {
     trackingPattern,
     printSlots,
     statusLabel,
+    today,
     uniqueFilaments,
     type BankAccount,
     type Comment,
@@ -152,6 +162,15 @@ export default function Show(props: Props) {
                             ahead={props.ahead}
                         />
                     )}
+                    {print.status === 'quoted' &&
+                        print.price_rappen !== null &&
+                        (print.user?.email === auth.user.email ? (
+                            <QuoteAnswer key={print.price_rappen} print={print} rappen={print.price_rappen} />
+                        ) : (
+                            <p className="rounded-md bg-amber-50 p-4 text-sm text-amber-950">
+                                {t('The customer still has to accept this price.')}
+                            </p>
+                        ))}
                     {needsFilament(print) && print.filaments && (
                         <div className="flex flex-col gap-3 text-sm">
                             <h2 className="font-semibold">{t('Filament stock')}</h2>
@@ -274,6 +293,8 @@ function SubmitForm({
     const { data, setData, transform, post, processing, errors } = useForm({
         quantity: print.quantity,
         notes: print.notes ?? '',
+        needed_by: '',
+        quote_requested: print.quote_requested,
         delivery_address_id: ofKind('delivery', lastDelivery),
         billing_address_id: ofKind('billing', lastBilling),
     });
@@ -321,7 +342,7 @@ function SubmitForm({
 
     function submit(event: SubmitEvent) {
         event.preventDefault();
-        transform((values) => ({ ...values, filament_ids: picked }));
+        transform((values) => ({ ...values, needed_by: values.needed_by || null, filament_ids: picked }));
         post(`/prints/${print.id}/submission`);
     }
 
@@ -441,6 +462,16 @@ function SubmitForm({
                     onChange={(id) => setData('billing_address_id', id)}
                     onAdd={() => setAdding('billing')}
                 />
+                <Field label={t('Needed by (optional)')} error={errors.needed_by}>
+                    <input
+                        type="date"
+                        min={today()}
+                        value={data.needed_by}
+                        onChange={(event) => setData('needed_by', event.target.value)}
+                        className={input}
+                    />
+                    <span className="text-stone-600">{t("A wish and not a promise, but it's good to know.")}</span>
+                </Field>
                 <Field label={t('Notes (optional)')} error={errors.notes}>
                     <textarea
                         rows={3}
@@ -494,8 +525,20 @@ function SubmitForm({
                         </p>
                     </div>
                 )}
+                <label className="flex cursor-pointer items-start gap-3 rounded-md border border-stone-300 bg-white p-3 text-sm has-checked:border-teal-700 has-checked:bg-teal-50">
+                    <input
+                        type="checkbox"
+                        checked={data.quote_requested}
+                        onChange={(event) => setData('quote_requested', event.target.checked)}
+                        className="mt-1"
+                    />
+                    <span>
+                        <span className="block font-medium">{t('Send me a quote first')}</span>
+                        <span className="text-stone-600">{t('Nothing is printed until you accept the price.')}</span>
+                    </span>
+                </label>
                 <button disabled={processing || !complete || tooMany} className={primaryButton}>
-                    {t('Submit print')}
+                    {t(data.quote_requested ? 'Request a quote' : 'Submit print')}
                 </button>
             </form>
             {adding && (
@@ -606,6 +649,24 @@ function Summary({ print, twintPhone, bankAccount, admin, ahead }: SummaryProps)
                         </dd>
                     </>
                 )}
+                {print.needed_by && (
+                    <>
+                        <dt className="text-stone-600">{t('Wish')}</dt>
+                        <dd>
+                            <NeededBy print={print} />
+                        </dd>
+                    </>
+                )}
+                {(print.quote_requested || print.quote_accepted_rappen !== null) && (
+                    <>
+                        <dt className="text-stone-600">{t('Quote')}</dt>
+                        <dd>
+                            {print.quote_accepted_rappen === null
+                                ? t(print.quote_declined ? 'Turned down by the customer' : 'Requested by the customer')
+                                : t('Accepted at :price', { price: francs(print.quote_accepted_rappen) })}
+                        </dd>
+                    </>
+                )}
                 {print.notes && (
                     <>
                         <dt className="text-stone-600">{t('Notes')}</dt>
@@ -645,7 +706,7 @@ function Summary({ print, twintPhone, bankAccount, admin, ahead }: SummaryProps)
                     )}
                 </dd>
             </dl>
-            {price !== null && price > 0 && print.status !== 'declined' && (
+            {price !== null && price > 0 && print.status !== 'declined' && print.status !== 'quoted' && (
                 <div className="flex flex-col gap-4 rounded-md bg-stone-100 p-4 text-sm">
                     {print.paid_at ? (
                         <p className="font-medium">{t('Paid. Thank you!')}</p>
@@ -680,6 +741,34 @@ function Summary({ print, twintPhone, bankAccount, admin, ahead }: SummaryProps)
     );
 }
 
+function QuoteAnswer({ print, rappen }: { print: Print; rappen: number }) {
+    const t = useT();
+    const { put, transform, processing, errors } = useForm({ accepted: true, price_rappen: rappen });
+
+    function answer(accepted: boolean) {
+        transform((values) => ({ ...values, accepted }));
+        put(`/prints/${print.id}/quote`, { preserveScroll: true });
+    }
+
+    return (
+        <div className="flex flex-col gap-4 rounded-md bg-teal-50 p-4 text-sm">
+            <div>
+                <p className="text-lg font-semibold">{t('Your quote: :price', { price: francs(rappen) })}</p>
+                <p>{t('Nothing is printed until you accept the price.')}</p>
+            </div>
+            {errors.price_rappen && <p className="text-red-700">{errors.price_rappen}</p>}
+            <div className="flex flex-wrap gap-3">
+                <button type="button" disabled={processing} onClick={() => answer(true)} className={primaryButton}>
+                    {t('Accept quote')}
+                </button>
+                <button type="button" disabled={processing} onClick={() => answer(false)} className={secondaryButton}>
+                    {t('No, thanks')}
+                </button>
+            </div>
+        </div>
+    );
+}
+
 function ReviewForm({ print, deliveryFees }: { print: Print; deliveryFees: DeliveryFee[] }) {
     const t = useT();
     const values = priceValues(print, deliveryFees);
@@ -696,13 +785,21 @@ function ReviewForm({ print, deliveryFees }: { print: Print; deliveryFees: Deliv
                     <h2 className="font-semibold">{t('Review')}</h2>
                     <Field label={t('Status')} error={errors.status}>
                         <select name="status" defaultValue={print.status} className={input}>
-                            {(['submitted', 'accepted', 'printing', 'done', 'collected', 'declined'] as const).map(
-                                (status) => (
-                                    <option key={status} value={status}>
-                                        {t(statusLabel(print, status))}
-                                    </option>
-                                ),
-                            )}
+                            {(
+                                [
+                                    'submitted',
+                                    'quoted',
+                                    'accepted',
+                                    'printing',
+                                    'done',
+                                    'collected',
+                                    'declined',
+                                ] as const
+                            ).map((status) => (
+                                <option key={status} value={status}>
+                                    {t(statusLabel(print, status))}
+                                </option>
+                            ))}
                         </select>
                     </Field>
                     <Field
@@ -764,6 +861,7 @@ function ReviewForm({ print, deliveryFees }: { print: Print; deliveryFees: Deliv
                         <input name="paid" type="checkbox" defaultChecked={print.paid_at !== null} />
                         {t('Paid')}
                     </label>
+                    {errors.paid && <p className="text-sm text-red-700">{errors.paid}</p>}
                     <button disabled={processing} className={primaryButton}>
                         {t('Save')}
                     </button>

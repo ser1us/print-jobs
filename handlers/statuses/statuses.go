@@ -55,6 +55,9 @@ func Update(r *web.Request) *web.Response {
 	}
 	before := print.Status
 	print.MoveTo(form.Status, form.Reason)
+	if print.PaidAt != nil && print.Status == models.PrintQuoted {
+		return web.Invalid("price", lang.Get(r, "This print is already paid."))
+	}
 	if err := model.Save(r, &print); err != nil {
 		return web.Fail(err)
 	}

@@ -32,6 +32,9 @@ func save(r *web.Request, paidAt *time.Time) *web.Response {
 	if paidAt != nil && (!print.Status.NeedsPrice() || print.PriceRappen == nil) {
 		return web.Invalid("price", lang.Get(r, "Set the final price first."))
 	}
+	if paidAt != nil && print.Status == models.PrintQuoted {
+		return web.Invalid("price", lang.Get(r, "The customer has to accept the quote first."))
+	}
 	if paidAt != nil && print.PaidAt != nil {
 		return web.Back()
 	}

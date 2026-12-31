@@ -1,7 +1,7 @@
 import { router } from '@inertiajs/react';
 import type { ReactNode } from 'react';
-import { useT } from '../lang';
-import { loadedOn, misfit, statusLabel, type Print, type Printer, type Stock } from '../types/print';
+import { useLocale, useT } from '../lang';
+import { loadedOn, longDate, misfit, statusLabel, urgency, type Print, type Printer, type Stock } from '../types/print';
 
 export const primaryButton =
     'inline-flex cursor-pointer items-center justify-center rounded-md bg-teal-700 px-4 py-2 text-sm font-medium text-white hover:bg-teal-800 disabled:cursor-default disabled:opacity-50';
@@ -27,6 +27,21 @@ export function StatusBadge({ print }: { print: Print }) {
     return (
         <span className="rounded-full bg-stone-200 px-2.5 py-1 text-xs font-medium whitespace-nowrap text-stone-700">
             {t(statusLabel(print))}
+        </span>
+    );
+}
+
+export function NeededBy({ print }: { print: Print }) {
+    const t = useT();
+    const locale = useLocale();
+    if (!print.needed_by) return null;
+    const pressing = urgency(print);
+    const color = pressing === 'late' ? 'text-red-700' : pressing === 'soon' ? 'text-amber-800' : '';
+
+    return (
+        <span className={color}>
+            {t('Needed by :date', { date: longDate(print.needed_by, locale) })}
+            {pressing && <strong> · {t(pressing === 'late' ? 'Overdue' : 'Soon')}</strong>}
         </span>
     );
 }

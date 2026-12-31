@@ -33,10 +33,13 @@ import (
 	"app/handlers/printfiles"
 	"app/handlers/prints"
 	"app/handlers/pushsubscriptions"
+	"app/handlers/quotes"
 	"app/handlers/registrations"
 	"app/handlers/reorders"
 	"app/handlers/reviews"
+	"app/handlers/searches"
 	"app/handlers/sessions"
+	"app/handlers/statistics"
 	"app/handlers/statuses"
 	"app/handlers/submissions"
 	"app/handlers/unreadcomments"
@@ -87,6 +90,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 
 	route.Middleware(auth.Authenticate{}, access.Approved{}).Group(func(route *routing.Router) {
 		route.Get("/", prints.Index).Name("home")
+		route.Get("/search", searches.Index)
 		route.Get("/prints/create", prints.Create)
 		route.Post("/prints", prints.Store).
 			Limits(web.Limits{Uploads: maxUpload}).
@@ -96,6 +100,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 
 		route.Post("/prints/{print}/submission", submissions.Store)
 		route.Post("/prints/{print}/reorder", reorders.Store).Middleware(middleware.ThrottlePerHour(30))
+		route.Put("/prints/{print}/quote", quotes.Update)
 		route.Put("/prints/{print}/printer", printerchoices.Update)
 		route.Put("/prints/{print}/review", reviews.Update)
 		route.Put("/prints/{print}/status", statuses.Update)
@@ -113,6 +118,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 	})
 
 	route.Middleware(auth.Authenticate{}, access.Admin{}).Group(func(route *routing.Router) {
+		route.Get("/statistics", statistics.Index)
 		route.Get("/people", people.Index)
 		route.Put("/people/{user}", people.Update)
 		route.Post("/people/{user}/password-link", passwordlinks.Store)

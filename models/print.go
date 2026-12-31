@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 
@@ -20,6 +21,8 @@ type PrintStatus string
 const (
 	PrintDraft     PrintStatus = "draft"
 	PrintSubmitted PrintStatus = "submitted"
+	// PrintQuoted waits for the customer to accept the price.
+	PrintQuoted    PrintStatus = "quoted"
 	PrintAccepted  PrintStatus = "accepted"
 	PrintPrinting  PrintStatus = "printing"
 	PrintDone      PrintStatus = "done"
@@ -28,10 +31,10 @@ const (
 )
 
 // ReviewStatuses are the statuses an admin may give a submitted print.
-var ReviewStatuses = []PrintStatus{PrintSubmitted, PrintAccepted, PrintPrinting, PrintDone, PrintCollected, PrintDeclined}
+var ReviewStatuses = []PrintStatus{PrintSubmitted, PrintQuoted, PrintAccepted, PrintPrinting, PrintDone, PrintCollected, PrintDeclined}
 
 // QueuedStatuses are the statuses of prints that still need their filament.
-var QueuedStatuses = []PrintStatus{PrintSubmitted, PrintAccepted, PrintPrinting}
+var QueuedStatuses = []PrintStatus{PrintSubmitted, PrintQuoted, PrintAccepted, PrintPrinting}
 
 func (s PrintStatus) NeedsPrice() bool {
 	return s != PrintDraft && s != PrintSubmitted && s != PrintDeclined
@@ -58,6 +61,14 @@ type Print struct {
 	PriceRappen    *int64  `json:"price_rappen"`
 	DeliveryRappen *int64  `json:"delivery_rappen"`
 	DeclineReason  *string `json:"decline_reason"`
+	// NeededBy is the customer's wish, and doesn't change the order of the queue.
+	NeededBy *date.Date `json:"needed_by"`
+	// QuoteRequested means that the customer wants to accept the price before anything is printed.
+	QuoteRequested bool `json:"quote_requested"`
+	// QuoteAcceptedRappen is the price that the customer accepted.
+	QuoteAcceptedRappen *int64 `json:"quote_accepted_rappen"`
+	// QuoteDeclined tells a print that the customer turned down from one that an admin declined.
+	QuoteDeclined bool `json:"quote_declined"`
 	// DeliveryAddress is nil when the customer picks the print up.
 	DeliveryAddress *db.JSON[PrintAddress] `json:"delivery_address"`
 	BillingAddress  *db.JSON[PrintAddress] `json:"billing_address"`
@@ -103,12 +114,33 @@ type PrintFilament struct {
 	Grams    float64  `json:"grams"`
 }
 
-// MoveTo changes the status, keeping a decline reason only while the print is declined.
+// MoveTo changes the status, keeping a decline reason only while the print is declined. A print
+// that needs the customer's answer to its price becomes a quote first, so set the price before.
 func (p *Print) MoveTo(status PrintStatus, reason *string) {
+	if status.NeedsPrice() && p.needsAnswer() {
+		status = PrintQuoted
+	}
 	p.Status = status
+	p.QuoteDeclined = p.QuoteDeclined && status == PrintDeclined
 	p.DeclineReason = nil
 	if status == PrintDeclined {
 		p.DeclineReason = reason
+	}
+}
+
+// needsAnswer reports whether the customer has to accept the price. An admin can still move a
+// quote on without it, for example when the customer agreed in person.
+func (p *Print) needsAnswer() bool {
+	if p.PriceRappen != nil && p.QuoteAcceptedRappen != nil && *p.PriceRappen <= *p.QuoteAcceptedRappen {
+		return false
+	}
+	switch p.Status {
+	case PrintSubmitted, PrintDeclined:
+		return p.QuoteRequested
+	case PrintAccepted:
+		return p.QuoteAcceptedRappen != nil
+	default:
+		return false
 	}
 }
 
@@ -133,7 +165,7 @@ func (p *Print) Track(code string) {
 
 // AwaitsPayment reports whether the customer has a final price that isn't paid yet.
 func (p *Print) AwaitsPayment() bool {
-	return p.Status.NeedsPrice() && p.PriceRappen != nil && *p.PriceRappen > 0 && p.PaidAt == nil
+	return p.Status.NeedsPrice() && p.Status != PrintQuoted && p.PriceRappen != nil && *p.PriceRappen > 0 && p.PaidAt == nil
 }
 
 // UnpaidPrints finds the prints that are finished, but not paid.
@@ -169,6 +201,16 @@ func ReviewPrint(print *Print) auth.Ability[User] {
 		}
 
 		return nil
+	}
+}
+
+func AnswerQuote(print *Print) auth.Ability[User] {
+	return func(_ context.Context, user *User) error {
+		if user.ID != print.UserID {
+			return auth.DenyAsNotFound()
+		}
+
+		return auth.Allow(print.Status == PrintQuoted)
 	}
 }
 

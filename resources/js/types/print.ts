@@ -1,7 +1,15 @@
 import type { Text, Translate } from '../lang';
 import type { PostalAddress } from './address';
 
-export type PrintStatus = 'draft' | 'submitted' | 'accepted' | 'printing' | 'done' | 'collected' | 'declined';
+export type PrintStatus =
+    | 'draft'
+    | 'submitted'
+    | 'quoted'
+    | 'accepted'
+    | 'printing'
+    | 'done'
+    | 'collected'
+    | 'declined';
 
 export interface Estimate {
     grams: number;
@@ -59,6 +67,13 @@ export interface Print {
     price_rappen: number | null;
     delivery_rappen: number | null;
     decline_reason: string | null;
+    /** The day the customer wishes for, like 2027-01-31. */
+    needed_by: string | null;
+    /** Whether the customer wants to accept the price before anything is printed. */
+    quote_requested: boolean;
+    quote_accepted_rappen: number | null;
+    /** Whether the customer turned the price down, and not an admin the print. */
+    quote_declined: boolean;
     /** Null when the customer picks the print up. */
     delivery_address: PostalAddress | null;
     billing_address: PostalAddress | null;
@@ -136,6 +151,7 @@ export type Stock = Record<number, FilamentStock> | null;
 const statusLabels: Record<PrintStatus, Text> = {
     draft: 'Draft',
     submitted: 'Waiting for review',
+    quoted: 'Quote sent',
     accepted: 'Accepted',
     printing: 'Printing',
     done: 'Ready for pickup',
@@ -147,12 +163,14 @@ export function statusLabel(print: Print, status: PrintStatus = print.status): T
     if (print.delivery_address && status === 'done') return 'Ready to send';
     if (print.delivery_address && status === 'collected') return 'Sent';
 
+    if (print.quote_declined && status === 'declined') return 'Quote turned down';
+
     return statusLabels[status];
 }
 
 /** Whether the print still has to take its filament from the stock. */
 export function needsFilament(print: Print): boolean {
-    return print.status === 'submitted' || print.status === 'accepted' || print.status === 'printing';
+    return ['submitted', 'quoted', 'accepted', 'printing'].includes(print.status);
 }
 
 export function owed(print: Print): boolean {
@@ -163,6 +181,32 @@ export function aheadText(t: Translate, ahead: number): string {
     if (ahead === 0) return t("You're next");
 
     return ahead === 1 ? t('1 print is before yours') : t(':count prints are before yours', { count: ahead });
+}
+
+/** Today as it's written in a date input, in the visitor's time zone. */
+export function today(): string {
+    const now = new Date();
+
+    return new Date(now.getTime() - now.getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
+}
+
+export function longDate(day: string, locale: string): string {
+    return new Date(`${day}T00:00`).toLocaleDateString(locale === 'de' ? 'de-CH' : 'en-GB', {
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+    });
+}
+
+const soonDays = 3;
+
+/** How pressing the wished day is, while the print isn't finished. */
+export function urgency(print: Print): 'late' | 'soon' | null {
+    if (!print.needed_by || !needsFilament(print)) return null;
+    const days = (Date.parse(print.needed_by) - Date.parse(today())) / 86_400_000;
+    if (days < 0) return 'late';
+
+    return days <= soonDays ? 'soon' : null;
 }
 
 export function francs(rappen: number): string {

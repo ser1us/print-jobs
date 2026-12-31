@@ -1,11 +1,8 @@
-// Package filamentchoices lets admins pick the filaments of a print that somebody sent.
+// Package filamentchoices lets admins set the filaments that a print is really made of.
 package filamentchoices
 
 import (
-	"slices"
-
 	"go.laravel.com/auth"
-	"go.laravel.com/lang"
 	"go.laravel.com/model"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
@@ -15,13 +12,24 @@ import (
 	"app/models"
 )
 
-type UpdateFilaments struct {
-	// FilamentIDs holds one filament for each colour of the model.
-	FilamentIDs []int64 `json:"filament_ids"`
+// UpdateFilament sets one colour of the model, to a filament from Spoolman or to one described here.
+type UpdateFilament struct {
+	Slot       int    `json:"slot"`
+	FilamentID *int64 `json:"filament_id"`
+	Name       string `json:"name"`
+	Material   string `json:"material"`
+	Color      string `json:"color"`
 }
 
-func (f *UpdateFilaments) Rules() validation.Rules {
-	return validation.For(f, rule.Field(&f.FilamentIDs, rule.Required, rule.Max(64)))
+func (f *UpdateFilament) Rules() validation.Rules {
+	own := f.FilamentID == nil
+
+	return validation.For(f,
+		rule.Field(&f.Slot, rule.Min(0)),
+		rule.Field(&f.Name, rule.When(own, rule.Required, rule.Max(100))),
+		rule.Field(&f.Material, rule.When(own, rule.Required, rule.Max(50))),
+		rule.Field(&f.Color, rule.When(own, rule.Required, rule.Regex(`^#[0-9a-f]{6}$`))),
+	)
 }
 
 func Update(r *web.Request) *web.Response {
@@ -32,19 +40,17 @@ func Update(r *web.Request) *web.Response {
 	if err := auth.Authorize(r, models.ReviewPrint(&print)); err != nil {
 		return web.Fail(err)
 	}
-	form, err := r.Validate[UpdateFilaments]()
+	form, err := r.Validate[UpdateFilament]()
 	if err != nil {
 		return web.Fail(err)
-	}
-	if !slices.Contains(models.QueuedStatuses, print.Status) {
-		return web.Invalid("filament_ids", lang.Get(r, "This print is no longer waiting for its filament."))
 	}
 
-	printers, err := models.Printers(r)
-	if err != nil {
-		return web.Fail(err)
+	if form.FilamentID != nil {
+		err = actions.ReplaceFilament(r, &print, form.Slot, *form.FilamentID)
+	} else {
+		err = actions.ReplaceWithOwnFilament(r, &print, form.Slot, models.OwnFilament(form.Name, form.Material, form.Color))
 	}
-	if _, err := actions.ChooseFilaments(r, &print, form.FilamentIDs, printers); err != nil {
+	if err != nil {
 		return web.Fail(err)
 	}
 	if err := model.Save(r, &print); err != nil {

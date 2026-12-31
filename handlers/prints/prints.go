@@ -211,11 +211,11 @@ func Show(r *web.Request) *web.Response {
 		if count, ok := ahead[print.ID]; ok {
 			props["ahead"] = count
 		}
-		if models.IsAdmin(r, models.CurrentUser(r)) {
-			props["filaments"] = inertia.Defer(func(ctx context.Context) ([]filamentOption, error) {
-				return options(ctx, &print)
-			})
-		}
+	}
+	if print.Status != models.PrintDraft && print.Status != models.PrintDeclined && models.IsAdmin(r, models.CurrentUser(r)) {
+		props["filaments"] = inertia.Defer(func(ctx context.Context) ([]filamentOption, error) {
+			return options(ctx, &print)
+		})
 	}
 	if print.Status != models.PrintDraft {
 		if props["comments"], err = commentsOn(r, &print); err != nil {
@@ -230,6 +230,9 @@ func Show(r *web.Request) *web.Response {
 			return web.Fail(err)
 		}
 		if props["filaments"], err = options(r, &print); err != nil {
+			return web.Fail(err)
+		}
+		if props["earlierColors"], err = earlierColors(r, print.UserID); err != nil {
 			return web.Fail(err)
 		}
 	}

@@ -16,9 +16,10 @@ and who still has to pay.
 
 - Upload a 3MF or STL file, or paste a link to a model. Printables links also show the name and photo.
 - See the model in 3D, in the colours of the chosen filaments.
-- Just pick a colour and leave the material to you, or choose the exact filament in the advanced mode.
+- Just pick a colour, also one from an earlier print, and leave the material to you, or choose the exact filament in the advanced mode.
 - Pick from the filaments that are really there, straight from [Spoolman](https://github.com/Donkie/Spoolman), with up
   to four for a multicolour model.
+- Set the filament you really print with, also one that isn't in Spoolman. Customers see it next to what they asked for.
 - Get a rough price for filament and electricity right away. Your work and time are added on top.
 - Pick the print up or have it sent, with saved delivery and billing addresses.
 - Say by when you need it, and ask for a quote: nothing is printed until you accept the price.

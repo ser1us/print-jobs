@@ -20,6 +20,8 @@ export function StockNote({
 }) {
     const t = useT();
 
+    if (filament.id < 0)
+        return detail === 'customer' ? null : <span className="block text-stone-600">{t('Not in Spoolman')}</span>;
     if (stock === undefined) return <span className="block text-stone-600">{t('Checking stock…')}</span>;
     if (stock === null) return <span className="block text-stone-600">{t('Stock unavailable')}</span>;
 

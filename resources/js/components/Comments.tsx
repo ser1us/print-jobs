@@ -10,7 +10,7 @@ export function Comments({ printId, comments, push }: { printId: number; comment
     const t = useT();
     const locale = useLocale();
     const { unread } = usePage<{ auth: { unread: number } }>().props.auth;
-    usePoll(10_000, { only: ['print', 'comments', 'bankAccount', 'ahead', 'auth'] });
+    usePoll(10_000, { only: ['print', 'comments', 'twintPhone', 'bankAccount', 'ahead', 'auth'] });
 
     const latest = comments.at(-1)?.id ?? 0;
     const read = useRef(0);

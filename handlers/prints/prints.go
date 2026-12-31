@@ -185,10 +185,10 @@ func Show(r *web.Request) *web.Response {
 		"print":        print,
 		"deliveryFees": fees,
 		"filaments":    nil,
-		"twintPhone":   services.From(r).TwintPhone,
 		"printers":     printers,
 	}
 	if print.AwaitsPayment() {
+		props["twintPhone"] = services.From(r).TwintPhone
 		props["bankAccount"] = services.From(r).BankAccount
 	}
 	if slices.Contains(models.QueuedStatuses, print.Status) {

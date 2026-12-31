@@ -99,6 +99,7 @@ export const de = {
     paid: 'bezahlt',
     Paid: 'Bezahlt',
     'Paid. Thank you!': 'Bezahlt. Vielen Dank!',
+    'You can pay once the print is done.': 'Du kannst bezahlen, sobald der Druck fertig ist.',
     "Payment is by TWINT. You'll be told where to send it.": 'Bezahlt wird mit TWINT. Du erfährst noch, wohin.',
     People: 'Personen',
     'Photo of :title': 'Foto von :title',
@@ -134,8 +135,8 @@ export const de = {
     'Swiss QR-bill for :price': 'QR-Rechnung über :price',
     'That was a bit much at once. Try again later.': 'Das war etwas viel auf einmal. Versuche es später nochmals.',
     "The 3D preview couldn't be shown.": 'Die 3D-Vorschau konnte nicht angezeigt werden.',
-    'The customer sees this price and can pay it right away.':
-        'Der Kunde sieht diesen Preis und kann ihn sofort bezahlen.',
+    'The customer sees this price now and can pay once the print is done.':
+        'Der Kunde sieht diesen Preis jetzt und kann bezahlen, sobald der Druck fertig ist.',
     "The filament list isn't available right now. Your upload is saved, so reload this page in a moment.":
         'Die Filamentliste ist gerade nicht verfügbar. Dein Upload ist gespeichert, lade diese Seite also gleich nochmals.',
     "The QR code can't be made. Check the PAYMENT_ values in .env.":

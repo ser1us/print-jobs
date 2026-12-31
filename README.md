@@ -38,6 +38,7 @@ and who still has to pay.
 
 **Getting paid**
 
+- Customers see how to pay once their print is done.
 - TWINT, with the amount and message to use.
 - A Swiss QR-bill with everything filled in, to scan with a banking app.
 - See who still owes you for finished prints, and send a reminder.

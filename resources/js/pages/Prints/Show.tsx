@@ -29,6 +29,7 @@ import {
     deliveryFee,
     needsFilament,
     onlyColors,
+    owed,
     priceValues,
     trackingPattern,
     printSlots,
@@ -52,7 +53,8 @@ interface Props {
     print: Print;
     /** For a draft, and later for admins once they are loaded. */
     filaments?: FilamentOption[] | null;
-    twintPhone: string;
+    /** These are only there while a finished print isn't paid. */
+    twintPhone?: string;
     bankAccount?: BankAccount | null;
     printers: Printer[];
     deliveryFees: DeliveryFee[];
@@ -749,7 +751,7 @@ function totalEstimate(chosen: (FilamentOption | undefined)[], slots: { share: n
 
 interface SummaryProps {
     print: Print;
-    twintPhone: string;
+    twintPhone?: string;
     bankAccount: BankAccount | null;
     admin: boolean;
     ahead?: number;
@@ -888,6 +890,8 @@ function Summary({ print, twintPhone, bankAccount, admin, ahead }: SummaryProps)
                 <div className="flex flex-col gap-4 rounded-md bg-stone-100 p-4 text-sm">
                     {print.paid_at ? (
                         <p className="font-medium">{t('Paid. Thank you!')}</p>
+                    ) : !owed(print) ? (
+                        <p>{t('You can pay once the print is done.')}</p>
                     ) : twintPhone ? (
                         <p>
                             <Rich
@@ -902,7 +906,7 @@ function Summary({ print, twintPhone, bankAccount, admin, ahead }: SummaryProps)
                     ) : (
                         !bankAccount && <p>{t("Payment is by TWINT. You'll be told where to send it.")}</p>
                     )}
-                    {bankAccount && (
+                    {owed(print) && bankAccount && (
                         <Suspense fallback={null}>
                             <QrBill
                                 printId={print.id}

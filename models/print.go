@@ -166,9 +166,9 @@ func (p *Print) Track(code string) {
 	}
 }
 
-// AwaitsPayment reports whether the customer has a final price that isn't paid yet.
+// AwaitsPayment reports whether the print is finished, but not paid.
 func (p *Print) AwaitsPayment() bool {
-	return p.Status.NeedsPrice() && p.Status != PrintQuoted && p.PriceRappen != nil && *p.PriceRappen > 0 && p.PaidAt == nil
+	return (p.Status == PrintDone || p.Status == PrintCollected) && p.PriceRappen != nil && *p.PriceRappen > 0 && p.PaidAt == nil
 }
 
 // UnpaidPrints finds the prints that are finished, but not paid.

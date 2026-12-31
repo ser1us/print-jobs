@@ -240,7 +240,7 @@ func TestAdminsMovePrintsAcrossTheBoard(t *testing.T) {
 	}
 }
 
-func TestTheBankAccountIsOnlyShownWhileAPaymentIsDue(t *testing.T) {
+func TestPaymentDetailsAreOnlyShownForUnpaidFinishedPrints(t *testing.T) {
 	client := tests.New(t)
 	fakeSpoolman(client)
 	owner, boss := client.Create(factories.User), admin(client)
@@ -249,10 +249,18 @@ func TestTheBankAccountIsOnlyShownWhileAPaymentIsDue(t *testing.T) {
 
 	client.ActingAs(&owner).Get(path(print, "")).AssertPropMissing("bankAccount")
 	client.ActingAs(&boss).Put(path(print, "/status"), url.Values{"status": {"accepted"}, "price": {"12.35"}})
-	client.ActingAs(&owner).Get(path(print, "")).AssertProp("bankAccount.iban", "CH93 0076 2011 6238 5295 7")
+	for _, status := range []string{"accepted", "printing"} {
+		client.ActingAs(&boss).Put(path(print, "/status"), url.Values{"status": {status}}).AssertValid()
+		client.ActingAs(&owner).Get(path(print, "")).AssertPropMissing("bankAccount").AssertPropMissing("twintPhone")
+	}
+	for _, status := range []string{"done", "collected"} {
+		client.ActingAs(&boss).Put(path(print, "/status"), url.Values{"status": {status}}).AssertValid()
+		client.ActingAs(&owner).Get(path(print, "")).
+			AssertProp("bankAccount.iban", "CH93 0076 2011 6238 5295 7").AssertProp("twintPhone", "+41 00 000 00 00")
+	}
 
-	client.ActingAs(&boss).Put(path(print, "/review"), url.Values{"status": {"accepted"}, "price": {"12.35"}, "paid": {"true"}})
-	client.ActingAs(&owner).Get(path(print, "")).AssertPropMissing("bankAccount")
+	client.ActingAs(&boss).Put(path(print, "/review"), url.Values{"status": {"done"}, "price": {"12.35"}, "paid": {"true"}})
+	client.ActingAs(&owner).Get(path(print, "")).AssertPropMissing("bankAccount").AssertPropMissing("twintPhone")
 }
 
 func TestPrintsWithoutAnEstimateNeedAPriceFirst(t *testing.T) {

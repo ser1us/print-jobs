@@ -522,7 +522,7 @@ export default function Board({ prints, drafts, printers, deliveryFees, unread, 
                         {t(
                             asksCustomer
                                 ? 'The customer has to accept this price before you print.'
-                                : 'The customer sees this price and can pay it right away.',
+                                : 'The customer sees this price now and can pay once the print is done.',
                         )}
                     </p>
                     <div className="flex justify-end gap-3">

@@ -73,7 +73,12 @@ func Index(r *web.Request) *web.Response {
 		}
 	}
 
-	return inertia.Render("Prints/Index", inertia.Props{"prints": prints, "unread": unread, "ahead": ahead})
+	push, err := pushsubscriptions.SettingsFor(r, user)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return inertia.Render("Prints/Index", inertia.Props{"prints": prints, "unread": unread, "ahead": ahead, "push": push})
 }
 
 func board(r *web.Request, user *models.User) *web.Response {
@@ -118,8 +123,14 @@ func board(r *web.Request, user *models.User) *web.Response {
 		return web.Fail(err)
 	}
 
+	push, err := pushsubscriptions.SettingsFor(r, user)
+	if err != nil {
+		return web.Fail(err)
+	}
+
 	return inertia.Render("Prints/Board", inertia.Props{
 		"deliveryFees": fees,
+		"push":         push,
 		"prints":       prints, "drafts": drafts, "printers": printers, "unread": unread, "debts": debts, "paid": summary, "stock": inertia.Defer(stock),
 	})
 }

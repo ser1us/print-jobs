@@ -33,9 +33,11 @@ type User struct {
 	// IsAdmin is the role the owner gave. Check it with the IsAdmin function, which includes owners.
 	IsAdmin bool `json:"-"`
 	// Locale is the language the user picked, or nil to follow the browser.
-	Locale    *string   `json:"-"`
-	CreatedAt time.Time `json:"created_at"`
-	UpdatedAt time.Time `json:"updated_at"`
+	Locale *string `json:"-"`
+	// PushDeclinedAt is set once the user doesn't want to be asked about notifications.
+	PushDeclinedAt *time.Time `json:"-"`
+	CreatedAt      time.Time  `json:"created_at"`
+	UpdatedAt      time.Time  `json:"updated_at"`
 }
 
 var _ auth.Authenticatable = User{}

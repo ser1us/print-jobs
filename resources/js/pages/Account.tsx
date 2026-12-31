@@ -58,6 +58,7 @@ export default function Account({
                         </Form>
                     </Section>
                     <Section
+                        id="notifications"
                         title={t('Notifications')}
                         text={t('Hear about comments and news on prints, even when this page is closed.')}
                     >
@@ -91,9 +92,9 @@ export default function Account({
     );
 }
 
-function Section({ title, text, children }: { title: string; text: string; children: ReactNode }) {
+function Section({ id, title, text, children }: { id?: string; title: string; text: string; children: ReactNode }) {
     return (
-        <section aria-label={title} className="grid gap-4 p-5 md:grid-cols-[16rem_1fr] md:gap-10 md:p-6">
+        <section id={id} aria-label={title} className="grid gap-4 p-5 md:grid-cols-[16rem_1fr] md:gap-10 md:p-6">
             <div className="flex flex-col gap-1">
                 <h2 className="font-semibold">{title}</h2>
                 <p className="text-sm text-stone-600">{text}</p>

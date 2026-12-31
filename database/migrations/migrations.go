@@ -30,4 +30,5 @@ var All = []db.Migration{
 	{Name: "2026_12_30_140100_add_tracking_code_to_prints_table", Run: addTrackingCodeToPrintsTable},
 	{Name: "2026_12_30_150000_add_needed_by_and_quotes_to_prints_table", Run: addNeededByAndQuotesToPrintsTable},
 	{Name: "2026_12_31_120000_add_color_wishes_to_prints_table", Run: addColorWishesToPrintsTable},
+	{Name: "2026_12_31_170000_add_push_declined_at_to_users_table", Run: addPushDeclinedAtToUsersTable},
 }

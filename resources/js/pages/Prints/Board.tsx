@@ -3,10 +3,12 @@ import { useRef, useState, type DragEvent } from 'react';
 import { Field, input, NeededBy, primaryButton, PrinterSelect, Swatch } from '../../components/ui';
 import { Debts } from '../../components/Debts';
 import { UnreadComments } from '../../components/UnreadComments';
+import { PushBanner } from '../../components/PushBanner';
 import { StockNote } from '../../components/StockNote';
 import { useT, type Text } from '../../lang';
 import { trackingUrl } from '../../components/Tracking';
 import AppLayout from '../../layouts/AppLayout';
+import type { PushSettings } from '../../push';
 import {
     francs,
     needsFilament,
@@ -108,10 +110,11 @@ interface Props {
     unread: UnreadComment[];
     debts: Debt[];
     paid: PaidYear;
+    push: PushSettings;
     stock?: Stock;
 }
 
-export default function Board({ prints, drafts, printers, deliveryFees, unread, debts, paid, stock }: Props) {
+export default function Board({ prints, drafts, printers, deliveryFees, unread, debts, paid, push, stock }: Props) {
     const t = useT();
     const [moving, setMoving] = useState<{ id: number; change: Partial<Print> } | null>(null);
     const [dragged, setDragged] = useState<number | null>(null);
@@ -224,6 +227,7 @@ export default function Board({ prints, drafts, printers, deliveryFees, unread, 
                     </Link>
                 </p>
             )}
+            <PushBanner settings={push} />
             <UnreadComments unread={unread} />
             <Debts debts={debts} disabled={moving !== null} onPaid={(id) => setPaid(id, true)} />
             {error && (

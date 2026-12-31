@@ -33,6 +33,7 @@ import (
 	"app/handlers/printers"
 	"app/handlers/printfiles"
 	"app/handlers/prints"
+	"app/handlers/pushoffers"
 	"app/handlers/pushsubscriptions"
 	"app/handlers/quotes"
 	"app/handlers/registrations"
@@ -112,6 +113,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Delete("/unread-comments", unreadcomments.Destroy)
 		route.Post("/push-subscriptions", pushsubscriptions.Store)
 		route.Delete("/push-subscriptions", pushsubscriptions.Destroy)
+		route.Delete("/push-offer", pushoffers.Destroy)
 		route.Get("/prints/{print}/mesh", meshes.Show)
 		route.Get("/prints/{print}/file", printfiles.Show)
 		route.Post("/prints/{print}/file", printfiles.Store).

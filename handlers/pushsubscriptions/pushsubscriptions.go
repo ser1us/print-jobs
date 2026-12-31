@@ -31,6 +31,7 @@ func (f *NewSubscription) Rules() validation.Rules {
 type Settings struct {
 	Key       string   `json:"key"`
 	Endpoints []string `json:"endpoints"`
+	Declined  bool     `json:"declined"`
 }
 
 func SettingsFor(ctx context.Context, user *models.User) (Settings, error) {
@@ -42,7 +43,7 @@ func SettingsFor(ctx context.Context, user *models.User) (Settings, error) {
 	if err != nil {
 		return Settings{}, err
 	}
-	settings := Settings{Key: key, Endpoints: make([]string, len(subscriptions))}
+	settings := Settings{Key: key, Endpoints: make([]string, len(subscriptions)), Declined: user.PushDeclinedAt != nil}
 	for i, subscription := range subscriptions {
 		settings.Endpoints[i] = subscription.Endpoint
 	}
@@ -78,14 +79,19 @@ func (f *OldSubscription) Rules() validation.Rules {
 	return validation.For(f, rule.Field(&f.Endpoint, rule.Required, rule.Max(2000)))
 }
 
+// Destroy turns notifications off in a browser. Someone who does that isn't asked about them again.
 func Destroy(r *web.Request) *web.Response {
 	form, err := r.Validate[OldSubscription]()
 	if err != nil {
 		return web.Fail(err)
 	}
+	user := models.CurrentUser(r)
 	_, err = model.Query[models.PushSubscription]().
-		WhereEq("user_id", models.CurrentUser(r).ID).WhereEq("endpoint", form.Endpoint).Delete(r)
+		WhereEq("user_id", user.ID).WhereEq("endpoint", form.Endpoint).Delete(r)
 	if err != nil {
+		return web.Fail(err)
+	}
+	if err := models.DeclinePush(r, user); err != nil {
 		return web.Fail(err)
 	}
 

@@ -1,12 +1,10 @@
 import { Link, router, useForm, usePage, usePoll } from '@inertiajs/react';
 import { useEffect, useRef, type SubmitEvent } from 'react';
 import { useLocale, useT } from '../lang';
-import type { PushSettings } from '../push';
 import type { Comment } from '../types/print';
-import { PushToggle } from './PushToggle';
 import { Field, input, primaryButton } from './ui';
 
-export function Comments({ printId, comments, push }: { printId: number; comments: Comment[]; push: PushSettings }) {
+export function Comments({ printId, comments }: { printId: number; comments: Comment[] }) {
     const t = useT();
     const locale = useLocale();
     const { unread } = usePage<{ auth: { unread: number } }>().props.auth;
@@ -90,7 +88,6 @@ export function Comments({ printId, comments, push }: { printId: number; comment
                     {t('Send comment')}
                 </button>
             </form>
-            <PushToggle settings={push} offer />
         </section>
     );
 }

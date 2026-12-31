@@ -1,18 +1,11 @@
-import { useEffect, useState } from 'react';
-import { useT, type Text } from '../lang';
-import { currentEndpoint, needsHomeScreen, pushSupported, turnOffPush, turnOnPush, type PushSettings } from '../push';
+import { useT } from '../lang';
+import { needsHomeScreen, pushSupported, turnOffPush, usePush, type PushSettings } from '../push';
 import { secondaryButton } from './ui';
 
-/** Turns notifications on or off in this browser. With `offer`, it's only there while they're off. */
-export function PushToggle({ settings, offer = false }: { settings: PushSettings; offer?: boolean }) {
+/** Turns notifications on or off in this browser. */
+export function PushToggle({ settings }: { settings: PushSettings }) {
     const t = useT();
-    const [endpoint, setEndpoint] = useState<string | null>();
-    const [busy, setBusy] = useState(false);
-    const [problem, setProblem] = useState<Text | null>(null);
-
-    useEffect(() => {
-        currentEndpoint().then(setEndpoint, () => setEndpoint(null));
-    }, [settings.endpoints.length]);
+    const { endpoint, on, busy, problem, turnOn } = usePush(settings);
 
     if (needsHomeScreen) {
         return (
@@ -24,27 +17,9 @@ export function PushToggle({ settings, offer = false }: { settings: PushSettings
         );
     }
     if (!pushSupported) {
-        return offer ? null : <p className="text-sm text-stone-600">{t("This browser can't show notifications.")}</p>;
+        return <p className="text-sm text-stone-600">{t("This browser can't show notifications.")}</p>;
     }
     if (endpoint === undefined) return null;
-
-    const on = endpoint !== null && settings.endpoints.includes(endpoint);
-    if (on && offer) return null;
-
-    async function turnOn() {
-        setBusy(true);
-        setProblem(null);
-        try {
-            const result = await turnOnPush(settings.key);
-            if (result === 'denied') {
-                setProblem('Notifications are blocked. Allow them for this site in your browser settings.');
-            }
-            setEndpoint(await currentEndpoint());
-        } catch {
-            setProblem("Notifications couldn't be turned on. Please try again.");
-        }
-        setBusy(false);
-    }
 
     return (
         <div className="flex flex-col gap-2 text-sm">
@@ -53,7 +28,7 @@ export function PushToggle({ settings, offer = false }: { settings: PushSettings
                     <p>{t('Notifications are on in this browser.')}</p>
                     <button
                         type="button"
-                        onClick={() => turnOffPush(endpoint)}
+                        onClick={() => endpoint && turnOffPush(endpoint)}
                         className={`${secondaryButton} self-start`}
                     >
                         {t('Turn off')}

@@ -2,6 +2,7 @@ import { Form, Link, useForm, usePage } from '@inertiajs/react';
 import { lazy, Suspense, useState, type SubmitEvent } from 'react';
 import { AddressDialog, AddressLines, AddressPicker } from '../../components/Addresses';
 import { ColorPicker } from '../../components/ColorPicker';
+import { PushBanner } from '../../components/PushBanner';
 import { FilamentChoice } from '../../components/FilamentChoice';
 import { Comments } from '../../components/Comments';
 import {
@@ -119,6 +120,7 @@ export default function Show(props: Props) {
                 <h1 className="text-2xl font-semibold break-words">{print.title}</h1>
                 <StatusBadge print={print} />
             </div>
+            {props.push && <PushBanner settings={props.push} />}
             <div className="grid gap-8 lg:grid-cols-[3fr_2fr]">
                 <div className="flex min-w-0 flex-col gap-3">
                     {print.geometry ? (
@@ -269,9 +271,7 @@ export default function Show(props: Props) {
                     )}
                 </div>
             </div>
-            {props.comments && props.push && (
-                <Comments printId={print.id} comments={props.comments} push={props.push} />
-            )}
+            {props.comments && <Comments printId={print.id} comments={props.comments} />}
         </AppLayout>
     );
 }

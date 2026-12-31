@@ -407,4 +407,7 @@ export const de = {
     'Show as a table': 'Als Tabelle anzeigen',
     Month: 'Monat',
     'Nothing in this year yet.': 'In diesem Jahr noch nichts.',
+    'Delete print': 'Druck löschen',
+    'Delete this print? Its file and comments are gone for good.':
+        'Diesen Druck löschen? Die Datei und die Kommentare sind dann endgültig weg.',
 } as const;

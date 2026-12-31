@@ -194,6 +194,17 @@ func EditPrint(print *Print) auth.Ability[User] {
 	}
 }
 
+// DeletePrint lets customers take a print back until its price is agreed.
+func DeletePrint(print *Print) auth.Ability[User] {
+	return func(_ context.Context, user *User) error {
+		if user.ID != print.UserID {
+			return auth.DenyAsNotFound()
+		}
+
+		return auth.Allow(print.PaidAt == nil && (!print.Status.NeedsPrice() || print.Status == PrintQuoted))
+	}
+}
+
 func ReviewPrint(print *Print) auth.Ability[User] {
 	return func(ctx context.Context, user *User) error {
 		if print.Status == PrintDraft || !IsAdmin(ctx, user) {

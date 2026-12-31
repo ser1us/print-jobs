@@ -99,6 +99,7 @@ export const de = {
     paid: 'bezahlt',
     Paid: 'Bezahlt',
     'Paid. Thank you!': 'Bezahlt. Vielen Dank!',
+    'You can pay once the print is done.': 'Du kannst bezahlen, sobald der Druck fertig ist.',
     "Payment is by TWINT. You'll be told where to send it.": 'Bezahlt wird mit TWINT. Du erfährst noch, wohin.',
     People: 'Personen',
     'Photo of :title': 'Foto von :title',
@@ -134,8 +135,8 @@ export const de = {
     'Swiss QR-bill for :price': 'QR-Rechnung über :price',
     'That was a bit much at once. Try again later.': 'Das war etwas viel auf einmal. Versuche es später nochmals.',
     "The 3D preview couldn't be shown.": 'Die 3D-Vorschau konnte nicht angezeigt werden.',
-    'The customer sees this price and can pay it right away.':
-        'Der Kunde sieht diesen Preis und kann ihn sofort bezahlen.',
+    'The customer sees this price now and can pay once the print is done.':
+        'Der Kunde sieht diesen Preis jetzt und kann bezahlen, sobald der Druck fertig ist.',
     "The filament list isn't available right now. Your upload is saved, so reload this page in a moment.":
         'Die Filamentliste ist gerade nicht verfügbar. Dein Upload ist gespeichert, lade diese Seite also gleich nochmals.',
     "The QR code can't be made. Check the PAYMENT_ values in .env.":
@@ -381,9 +382,9 @@ export const de = {
     'Results for “:query”': 'Ergebnisse für «:query»',
     'Nothing found.': 'Nichts gefunden.',
     'Finds titles, people, filaments, notes, tracking numbers and print numbers like #12.':
-        'Findet Namen von Drucken, Personen, Filamente, Notizen, Sendungsnummern und Drucknummern wie #12.',
+        'Findet Namen von Drucken, Personen, Filamente, Bemerkungen, Sendungsnummern und Drucknummern wie #12.',
     'Finds titles, filaments, notes, tracking numbers and print numbers like #12.':
-        'Findet Namen von Drucken, Filamente, Notizen, Sendungsnummern und Drucknummern wie #12.',
+        'Findet Namen von Drucken, Filamente, Bemerkungen, Sendungsnummern und Drucknummern wie #12.',
     'Showing the newest :count of :total.': 'Die neusten :count von :total.',
     Statistics: 'Statistik',
     Income: 'Einnahmen',
@@ -416,4 +417,22 @@ export const de = {
     'Other prints are waiting for it too. This may take longer.':
         'Andere Drucke warten auch darauf. Das kann länger dauern.',
     'Enough, you need about :grams g': 'Reicht, du brauchst etwa :grams g',
+    'Another colour': 'Andere Farbe',
+    'Your colour: :name': 'Deine Farbe: :name',
+    'The customer only picked the colour. Choose the filament that fits best.':
+        'Die Kundschaft hat nur die Farbe gewählt. Wähle das Filament, das am besten passt.',
+    'Wants this colour. Check the filament.': 'Möchte diese Farbe. Prüfe das Filament.',
+    'How to choose': 'Art der Auswahl',
+    'Just a colour': 'Nur eine Farbe',
+    Advanced: 'Erweitert',
+    'This model has :count colours. Pick one for each.': 'Dieses Modell hat :count Farben. Wähle für jede eine aus.',
+    'Use this colour for everything': 'Diese Farbe für alles verwenden',
+    Colour: 'Farbe',
+    "This colour isn't in stock, so you may get the closest one.":
+        'Diese Farbe ist nicht an Lager. Du bekommst vielleicht die ähnlichste.',
+    "I'll choose the material that fits best.": 'Ich wähle das Material, das am besten passt.',
+    'Does it have to withstand heat, sun or force? Then say so in the notes.':
+        'Muss der Druck Hitze, Sonne oder Kraft aushalten? Dann schreib es in die Bemerkungen.',
+    'A print can use up to :count different colours. Use the same one for some parts.':
+        'Ein Druck kann bis zu :count verschiedene Farben haben. Nimm für einige Teile dieselbe.',
 } as const;

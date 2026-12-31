@@ -185,10 +185,10 @@ func Show(r *web.Request) *web.Response {
 		"print":        print,
 		"deliveryFees": fees,
 		"filaments":    nil,
-		"twintPhone":   services.From(r).TwintPhone,
 		"printers":     printers,
 	}
 	if print.AwaitsPayment() {
+		props["twintPhone"] = services.From(r).TwintPhone
 		props["bankAccount"] = services.From(r).BankAccount
 	}
 	if slices.Contains(models.QueuedStatuses, print.Status) {
@@ -199,6 +199,11 @@ func Show(r *web.Request) *web.Response {
 		}
 		if count, ok := ahead[print.ID]; ok {
 			props["ahead"] = count
+		}
+		if models.IsAdmin(r, models.CurrentUser(r)) {
+			props["filaments"] = inertia.Defer(func(ctx context.Context) ([]filamentOption, error) {
+				return options(ctx, &print)
+			})
 		}
 	}
 	if print.Status != models.PrintDraft {
@@ -213,15 +218,8 @@ func Show(r *web.Request) *web.Response {
 		if err := addAddresses(r, &print, props); err != nil {
 			return web.Fail(err)
 		}
-		filaments, err := services.From(r).Spoolman.Filaments(r)
-		if err != nil {
-			slog.ErrorContext(r, "couldn't read filaments from Spoolman", "error", err)
-		} else {
-			queued, err := queuedGrams(r)
-			if err != nil {
-				return web.Fail(err)
-			}
-			props["filaments"] = options(r, &print, filaments, queued)
+		if props["filaments"], err = options(r, &print); err != nil {
+			return web.Fail(err)
 		}
 	}
 
@@ -337,11 +335,22 @@ func addSourceDetails(ctx context.Context, print *models.Print, form *NewPrint) 
 	}
 }
 
-func options(r *web.Request, print *models.Print, filaments []spoolman.Filament, queued map[int64]float64) []filamentOption {
+// options returns the filaments to pick from, or nil when Spoolman can't be reached.
+func options(ctx context.Context, print *models.Print) ([]filamentOption, error) {
+	filaments, err := services.From(ctx).Spoolman.Filaments(ctx)
+	if err != nil {
+		slog.ErrorContext(ctx, "couldn't read filaments from Spoolman", "error", err)
+
+		return nil, nil
+	}
+	queued, err := queuedGrams(ctx)
+	if err != nil {
+		return nil, err
+	}
 	options := make([]filamentOption, len(filaments))
 	for i, filament := range filaments {
-		options[i] = filamentOption{Filament: filament, Queued: queued[filament.ID], Estimate: print.Estimate(r, filament)}
+		options[i] = filamentOption{Filament: filament, Queued: queued[filament.ID], Estimate: print.Estimate(ctx, filament)}
 	}
 
-	return options
+	return options, nil
 }

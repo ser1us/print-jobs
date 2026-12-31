@@ -43,20 +43,23 @@ func (s PrintStatus) NeedsPrice() bool {
 type Print struct {
 	model.Model
 
-	ID             int64                     `json:"id"`
-	UserID         int64                     `json:"-"`
-	Title          string                    `json:"title"`
-	Status         PrintStatus               `json:"status"`
-	SourceURL      *string                   `json:"source_url"`
-	ImageURL       *string                   `json:"image_url"`
-	FilePath       *string                   `json:"-"`
-	MeshPath       *string                   `json:"-"`
-	Geometry       *db.JSON[PrintGeometry]   `json:"geometry"`
-	Quantity       int                       `json:"quantity"`
-	Notes          *string                   `json:"notes"`
-	Filaments      *db.JSON[[]PrintFilament] `json:"filaments"`
-	PrinterID      *int64                    `json:"printer_id"`
-	EstimateRappen *int64                    `json:"estimate_rappen"`
+	ID        int64                     `json:"id"`
+	UserID    int64                     `json:"-"`
+	Title     string                    `json:"title"`
+	Status    PrintStatus               `json:"status"`
+	SourceURL *string                   `json:"source_url"`
+	ImageURL  *string                   `json:"image_url"`
+	FilePath  *string                   `json:"-"`
+	MeshPath  *string                   `json:"-"`
+	Geometry  *db.JSON[PrintGeometry]   `json:"geometry"`
+	Quantity  int                       `json:"quantity"`
+	Notes     *string                   `json:"notes"`
+	Filaments *db.JSON[[]PrintFilament] `json:"filaments"`
+	// ColorWishes holds a colour like #1e90ff for each slot when the customer left the filaments to
+	// the admins, or nil. Filaments is only a suggestion then.
+	ColorWishes    *db.JSON[[]string] `json:"color_wishes"`
+	PrinterID      *int64             `json:"printer_id"`
+	EstimateRappen *int64             `json:"estimate_rappen"`
 	// PriceRappen is all that the customer pays, with the delivery.
 	PriceRappen    *int64  `json:"price_rappen"`
 	DeliveryRappen *int64  `json:"delivery_rappen"`
@@ -163,9 +166,9 @@ func (p *Print) Track(code string) {
 	}
 }
 
-// AwaitsPayment reports whether the customer has a final price that isn't paid yet.
+// AwaitsPayment reports whether the print is finished, but not paid.
 func (p *Print) AwaitsPayment() bool {
-	return p.Status.NeedsPrice() && p.Status != PrintQuoted && p.PriceRappen != nil && *p.PriceRappen > 0 && p.PaidAt == nil
+	return (p.Status == PrintDone || p.Status == PrintCollected) && p.PriceRappen != nil && *p.PriceRappen > 0 && p.PaidAt == nil
 }
 
 // UnpaidPrints finds the prints that are finished, but not paid.

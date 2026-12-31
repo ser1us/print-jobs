@@ -36,6 +36,7 @@ func Store(r *web.Request) *web.Response {
 		Quantity:  print.Quantity,
 		Notes:     print.Notes,
 
+		ColorWishes:    print.ColorWishes,
 		QuoteRequested: print.QuoteRequested,
 	}
 	name := rand.Text()

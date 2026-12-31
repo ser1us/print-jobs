@@ -61,6 +61,8 @@ export interface Print {
     quantity: number;
     notes: string | null;
     filaments: (Filament & { grams: number })[] | null;
+    /** A colour for each slot when the customer left the filaments to the admins. */
+    color_wishes: string[] | null;
     printer_id: number | null;
     estimate_rappen: number | null;
     /** All that the customer pays, with the delivery. */
@@ -272,6 +274,18 @@ export function loadedOn(printer: Printer, filamentIds: number[], stock?: Stock)
     return [...new Set(filamentIds)].filter((id) =>
         stock?.[id]?.locations.some((location) => `${location.toLowerCase()} `.startsWith(`${name} `)),
     ).length;
+}
+
+/** Whether the filaments are only a suggestion that no admin has checked yet. */
+export function onlyColors(print: Print): boolean {
+    return print.color_wishes !== null && (print.status === 'draft' || print.status === 'submitted');
+}
+
+/** One colour for each slot of the model. */
+export function shownColors(print: Print): string[] {
+    if (onlyColors(print)) return print.color_wishes ?? [];
+
+    return print.filaments?.flatMap((filament) => filament.colors.slice(0, 1)) ?? [];
 }
 
 /** The filaments to load, adding up the grams of colours that share one. */

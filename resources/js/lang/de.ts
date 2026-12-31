@@ -381,9 +381,9 @@ export const de = {
     'Results for “:query”': 'Ergebnisse für «:query»',
     'Nothing found.': 'Nichts gefunden.',
     'Finds titles, people, filaments, notes, tracking numbers and print numbers like #12.':
-        'Findet Namen von Drucken, Personen, Filamente, Notizen, Sendungsnummern und Drucknummern wie #12.',
+        'Findet Namen von Drucken, Personen, Filamente, Bemerkungen, Sendungsnummern und Drucknummern wie #12.',
     'Finds titles, filaments, notes, tracking numbers and print numbers like #12.':
-        'Findet Namen von Drucken, Filamente, Notizen, Sendungsnummern und Drucknummern wie #12.',
+        'Findet Namen von Drucken, Filamente, Bemerkungen, Sendungsnummern und Drucknummern wie #12.',
     'Showing the newest :count of :total.': 'Die neusten :count von :total.',
     Statistics: 'Statistik',
     Income: 'Einnahmen',
@@ -416,4 +416,22 @@ export const de = {
     'Other prints are waiting for it too. This may take longer.':
         'Andere Drucke warten auch darauf. Das kann länger dauern.',
     'Enough, you need about :grams g': 'Reicht, du brauchst etwa :grams g',
+    'Another colour': 'Andere Farbe',
+    'Your colour: :name': 'Deine Farbe: :name',
+    'The customer only picked the colour. Choose the filament that fits best.':
+        'Die Kundschaft hat nur die Farbe gewählt. Wähle das Filament, das am besten passt.',
+    'Wants this colour. Check the filament.': 'Möchte diese Farbe. Prüfe das Filament.',
+    'How to choose': 'Art der Auswahl',
+    'Just a colour': 'Nur eine Farbe',
+    Advanced: 'Erweitert',
+    'This model has :count colours. Pick one for each.': 'Dieses Modell hat :count Farben. Wähle für jede eine aus.',
+    'Use this colour for everything': 'Diese Farbe für alles verwenden',
+    Colour: 'Farbe',
+    "This colour isn't in stock, so you may get the closest one.":
+        'Diese Farbe ist nicht an Lager. Du bekommst vielleicht die ähnlichste.',
+    "I'll choose the material that fits best.": 'Ich wähle das Material, das am besten passt.',
+    'Does it have to withstand heat, sun or force? Then say so in the notes.':
+        'Muss der Druck Hitze, Sonne oder Kraft aushalten? Dann schreib es in die Bemerkungen.',
+    'A print can use up to :count different colours. Use the same one for some parts.':
+        'Ein Druck kann bis zu :count verschiedene Farben haben. Nimm für einige Teile dieselbe.',
 } as const;

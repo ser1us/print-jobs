@@ -1,6 +1,8 @@
 import { Form, Link, useForm, usePage } from '@inertiajs/react';
 import { lazy, Suspense, useState, type SubmitEvent } from 'react';
 import { AddressDialog, AddressLines, AddressPicker } from '../../components/Addresses';
+import { ColorPicker } from '../../components/ColorPicker';
+import { FilamentChoice } from '../../components/FilamentChoice';
 import { Comments } from '../../components/Comments';
 import {
     Field,
@@ -13,6 +15,7 @@ import {
     Swatch,
 } from '../../components/ui';
 import { StockNote } from '../../components/StockNote';
+import { closestFilament, colorOptions, isInStock } from '../../colors';
 import { Rich, useLocale, useT } from '../../lang';
 import { Tracking } from '../../components/Tracking';
 import AppLayout from '../../layouts/AppLayout';
@@ -25,6 +28,7 @@ import {
     misfit,
     deliveryFee,
     needsFilament,
+    onlyColors,
     priceValues,
     trackingPattern,
     printSlots,
@@ -46,7 +50,8 @@ const QrBill = lazy(() => import('../../components/QrBill'));
 
 interface Props {
     print: Print;
-    filaments: FilamentOption[] | null;
+    /** For a draft, and later for admins once they are loaded. */
+    filaments?: FilamentOption[] | null;
     twintPhone: string;
     bankAccount?: BankAccount | null;
     printers: Printer[];
@@ -75,10 +80,36 @@ export default function Show(props: Props) {
     const { auth } = usePage<{ auth: { admin: boolean; user: { email: string } } }>().props;
     const slots = printSlots(print);
     const [picked, setPicked] = useState(() => slots.map((_, index) => print.filaments?.[index]?.id ?? 0));
-    const known = [...(filaments ?? []), ...(print.filaments ?? [])];
-    const colors = slots.map(
-        (slot, index) => known.find((filament) => filament.id === picked[index])?.colors[0] ?? (slot.color || unpicked),
+    const [simple, setSimple] = useState(print.color_wishes !== null || print.filaments === null);
+    // A model with several colours starts with its own ones...
+    const [wishes, setWishes] = useState(() =>
+        slots.map((slot, index) => print.color_wishes?.[index] ?? (slots.length > 1 ? slot.color.toLowerCase() : '')),
     );
+    const draft = print.status === 'draft';
+    const colors = slots.map((slot, index) => {
+        const filament = draft
+            ? filaments?.find(({ id }) => id === picked[index])
+            : onlyColors(print) && !auth.admin
+              ? undefined
+              : print.filaments?.[index];
+        const wish = draft ? simple && wishes[index] : print.color_wishes?.[index];
+
+        return (draft && simple ? wish : (filament?.colors[0] ?? wish)) || slot.color || unpicked;
+    });
+
+    function changeMode(toSimple: boolean) {
+        if (toSimple) {
+            setWishes(
+                picked.map(
+                    (id, index) =>
+                        filaments?.find((filament) => filament.id === id)?.colors[0]?.toLowerCase() ?? wishes[index],
+                ),
+            );
+        } else {
+            setPicked(wishes.map((wish) => closestFilament(filaments ?? [], wish)?.id ?? 0));
+        }
+        setSimple(toSimple);
+    }
 
     return (
         <AppLayout title={print.title}>
@@ -144,15 +175,21 @@ export default function Show(props: Props) {
                     {print.status === 'draft' ? (
                         <SubmitForm
                             print={print}
-                            filaments={filaments}
+                            filaments={filaments ?? null}
                             printers={printers}
                             deliveryFees={deliveryFees}
                             addresses={props.addresses ?? []}
                             lastDelivery={props.lastDelivery}
                             lastBilling={props.lastBilling}
                             colors={colors}
-                            picked={picked}
+                            picked={
+                                simple ? wishes.map((wish) => closestFilament(filaments ?? [], wish)?.id ?? 0) : picked
+                            }
                             onPick={setPicked}
+                            simple={simple}
+                            onModeChange={changeMode}
+                            wishes={wishes}
+                            onWish={setWishes}
                         />
                     ) : (
                         <Summary
@@ -172,7 +209,7 @@ export default function Show(props: Props) {
                                 {t('The customer still has to accept this price.')}
                             </p>
                         ))}
-                    {needsFilament(print) && print.filaments && (
+                    {needsFilament(print) && print.filaments && (auth.admin || !onlyColors(print)) && (
                         <div className="flex flex-col gap-3 text-sm">
                             <h2 className="font-semibold">{t('Filament stock')}</h2>
                             {uniqueFilaments(print).map((filament) => (
@@ -216,6 +253,11 @@ export default function Show(props: Props) {
                     )}
                     {auth.admin && print.status !== 'draft' && (
                         <>
+                            {needsFilament(print) && print.filaments && (
+                                <div className="border-t border-stone-200 pt-6">
+                                    <FilamentChoice print={print} filaments={filaments} />
+                                </div>
+                            )}
                             <div className="flex flex-col gap-1.5 border-t border-stone-200 pt-6 text-sm">
                                 <span className="font-medium">{t('Printer')}</span>
                                 <PrinterSelect print={print} printers={printers} stock={stock} />
@@ -286,6 +328,10 @@ function SubmitForm({
     colors,
     picked,
     onPick,
+    simple,
+    onModeChange,
+    wishes,
+    onWish,
 }: {
     print: Print;
     filaments: FilamentOption[] | null;
@@ -297,6 +343,11 @@ function SubmitForm({
     colors: string[];
     picked: number[];
     onPick: (picked: number[]) => void;
+    /** Whether the customer only picks colours, and picked holds the closest filaments. */
+    simple: boolean;
+    onModeChange: (simple: boolean) => void;
+    wishes: string[];
+    onWish: (wishes: string[]) => void;
 }) {
     const t = useT();
     const locale = useLocale();
@@ -348,9 +399,10 @@ function SubmitForm({
         );
     }
 
+    // Nobody has decided on the filament yet when only a colour is picked...
     const short = [
         ...new Set(
-            chosen.flatMap((filament, index) =>
+            (simple ? [] : chosen).flatMap((filament, index) =>
                 filament && grams(filament, index) + filament.queued > filament.remaining ? [filament.name] : [],
             ),
         ),
@@ -358,17 +410,44 @@ function SubmitForm({
 
     function submit(event: SubmitEvent) {
         event.preventDefault();
-        transform((values) => ({ ...values, needed_by: values.needed_by || null, filament_ids: picked }));
+        transform((values) => ({
+            ...values,
+            needed_by: values.needed_by || null,
+            filament_ids: picked,
+            color_wishes: simple ? wishes : null,
+        }));
         post(`/prints/${print.id}/submission`);
     }
 
     return (
         <>
             <form onSubmit={submit} className="flex flex-col gap-5">
+                <div
+                    role="group"
+                    aria-label={t('How to choose')}
+                    className="grid grid-cols-2 gap-1 rounded-md bg-stone-200 p-1 text-sm font-medium"
+                >
+                    {[true, false].map((mode) => (
+                        <button
+                            key={String(mode)}
+                            type="button"
+                            aria-pressed={simple === mode}
+                            onClick={() => simple !== mode && onModeChange(mode)}
+                            className="cursor-pointer rounded px-3 py-1.5 aria-pressed:bg-white aria-pressed:shadow-sm"
+                        >
+                            {t(mode ? 'Just a colour' : 'Advanced')}
+                        </button>
+                    ))}
+                </div>
                 {slots.length > 1 && (
                     <div className="flex flex-col gap-2 text-sm">
                         <p className="font-medium">
-                            {t('This model has :count colours. Pick a filament for each.', { count: slots.length })}
+                            {t(
+                                simple
+                                    ? 'This model has :count colours. Pick one for each.'
+                                    : 'This model has :count colours. Pick a filament for each.',
+                                { count: slots.length },
+                            )}
                         </p>
                         <div className="flex flex-wrap gap-2">
                             {slots.map((_, index) => (
@@ -388,66 +467,113 @@ function SubmitForm({
                         {chosen[active] && (
                             <button
                                 type="button"
-                                onClick={() => onPick(picked.map(() => picked[active]))}
+                                onClick={() =>
+                                    simple
+                                        ? onWish(wishes.map(() => wishes[active]))
+                                        : onPick(picked.map(() => picked[active]))
+                                }
                                 className="cursor-pointer self-start text-teal-800 underline"
                             >
-                                {t('Use :name for everything', { name: chosen[active].name })}
+                                {simple
+                                    ? t('Use this colour for everything')
+                                    : t('Use :name for everything', { name: chosen[active].name })}
                             </button>
                         )}
                     </div>
                 )}
-                <Field label={t('Material')}>
-                    <select value={material} onChange={(event) => setMaterial(event.target.value)} className={input}>
-                        <option value="">{t('All materials')}</option>
-                        {materials.map((name) => (
-                            <option key={name}>{name}</option>
-                        ))}
-                    </select>
-                </Field>
-                <fieldset className="flex flex-col gap-1.5 text-sm">
-                    <legend className="mb-1.5 font-medium">
-                        {slots.length > 1 ? t('Filament for colour :number', { number: active + 1 }) : t('Filament')}
-                    </legend>
-                    <div className="max-h-72 divide-y divide-stone-200 overflow-y-auto rounded-md border border-stone-300 bg-white">
-                        {shown.map((filament) => (
-                            <label
-                                key={filament.id}
-                                className="flex cursor-pointer items-center gap-3 px-3 py-2 has-checked:bg-teal-50"
+                {simple ? (
+                    <fieldset className="flex flex-col gap-2 text-sm">
+                        <legend className="mb-1.5 font-medium">
+                            {slots.length > 1 ? t('Colour :number', { number: active + 1 }) : t('Colour')}
+                        </legend>
+                        <ColorPicker
+                            options={colorOptions(filaments)}
+                            value={wishes[active]}
+                            onChange={(color) => onWish(wishes.map((wish, index) => (index === active ? color : wish)))}
+                        />
+                        {wishes[active] && !isInStock(filaments, wishes[active]) && (
+                            <p className="text-amber-800">
+                                {t("This colour isn't in stock, so you may get the closest one.")}
+                            </p>
+                        )}
+                        <p className="rounded-md bg-teal-50 p-3 text-teal-950">
+                            <strong className="block font-medium">
+                                {t("I'll choose the material that fits best.")}
+                            </strong>
+                            {t('Does it have to withstand heat, sun or force? Then say so in the notes.')}
+                        </p>
+                    </fieldset>
+                ) : (
+                    <>
+                        <Field label={t('Material')}>
+                            <select
+                                value={material}
+                                onChange={(event) => setMaterial(event.target.value)}
+                                className={input}
                             >
-                                <input
-                                    type="radio"
-                                    name="filament"
-                                    checked={picked[active] === filament.id}
-                                    onChange={() =>
-                                        onPick(picked.map((id, index) => (index === active ? filament.id : id)))
-                                    }
-                                />
-                                <Swatch colors={filament.colors} />
-                                <span className="min-w-0 flex-1">
-                                    <span className="block break-words">{filament.name}</span>
-                                    <span className="text-stone-600">
-                                        {filament.vendor} {filament.material} ·{' '}
-                                        {t(':grams g left', { grams: Math.floor(filament.remaining) })}
-                                    </span>
-                                    <Enough filament={filament} grams={grams(filament, active)} />
+                                <option value="">{t('All materials')}</option>
+                                {materials.map((name) => (
+                                    <option key={name}>{name}</option>
+                                ))}
+                            </select>
+                        </Field>
+                        <fieldset className="flex flex-col gap-1.5 text-sm">
+                            <legend className="mb-1.5 font-medium">
+                                {slots.length > 1
+                                    ? t('Filament for colour :number', { number: active + 1 })
+                                    : t('Filament')}
+                            </legend>
+                            <div className="max-h-72 divide-y divide-stone-200 overflow-y-auto rounded-md border border-stone-300 bg-white">
+                                {shown.map((filament) => (
+                                    <label
+                                        key={filament.id}
+                                        className="flex cursor-pointer items-center gap-3 px-3 py-2 has-checked:bg-teal-50"
+                                    >
+                                        <input
+                                            type="radio"
+                                            name="filament"
+                                            checked={picked[active] === filament.id}
+                                            onChange={() =>
+                                                onPick(picked.map((id, index) => (index === active ? filament.id : id)))
+                                            }
+                                        />
+                                        <Swatch colors={filament.colors} />
+                                        <span className="min-w-0 flex-1">
+                                            <span className="block break-words">{filament.name}</span>
+                                            <span className="text-stone-600">
+                                                {filament.vendor} {filament.material} ·{' '}
+                                                {t(':grams g left', { grams: Math.floor(filament.remaining) })}
+                                            </span>
+                                            <Enough filament={filament} grams={grams(filament, active)} />
+                                        </span>
+                                    </label>
+                                ))}
+                            </div>
+                            {!print.geometry && (
+                                <span className="text-stone-600">
+                                    {t('Add the 3MF or STL file to see if there is enough for your print.')}
                                 </span>
-                            </label>
-                        ))}
+                            )}
+                        </fieldset>
+                    </>
+                )}
+                {(problems.filament_ids || problems.color_wishes || tooMany) && (
+                    <div className="text-sm text-red-700">
+                        {(problems.filament_ids ?? problems.color_wishes) && (
+                            <p>{problems.filament_ids ?? problems.color_wishes}</p>
+                        )}
+                        {tooMany && (
+                            <p>
+                                {t(
+                                    simple
+                                        ? 'A print can use up to :count different colours. Use the same one for some parts.'
+                                        : 'A print can use up to :count different filaments. Use the same one for some colours.',
+                                    { count: most },
+                                )}
+                            </p>
+                        )}
                     </div>
-                    {!print.geometry && (
-                        <span className="text-stone-600">
-                            {t('Add the 3MF or STL file to see if there is enough for your print.')}
-                        </span>
-                    )}
-                    {problems.filament_ids && <span className="text-red-700">{problems.filament_ids}</span>}
-                    {tooMany && (
-                        <span className="text-red-700">
-                            {t('A print can use up to :count different filaments. Use the same one for some colours.', {
-                                count: most,
-                            })}
-                        </span>
-                    )}
-                </fieldset>
+                )}
                 <Field label={t('Copies')} error={errors.quantity}>
                     <input
                         type="number"
@@ -644,7 +770,22 @@ function Summary({ print, twintPhone, bankAccount, admin, ahead }: SummaryProps)
                         </dd>
                     </>
                 )}
-                {print.filaments && (
+                {print.color_wishes && (admin || onlyColors(print)) && (
+                    <>
+                        <dt className="text-stone-600">{t('Colour')}</dt>
+                        <dd className="flex flex-col gap-2">
+                            <span className="flex flex-wrap gap-2">
+                                {print.color_wishes.map((color, index) => (
+                                    <Swatch key={index} colors={[color]} />
+                                ))}
+                            </span>
+                            {!admin && (
+                                <span className="text-stone-600">{t("I'll choose the material that fits best.")}</span>
+                            )}
+                        </dd>
+                    </>
+                )}
+                {print.filaments && (admin || !onlyColors(print)) && (
                     <>
                         <dt className="text-stone-600">{t('Filament')}</dt>
                         <dd className="flex flex-col gap-2">

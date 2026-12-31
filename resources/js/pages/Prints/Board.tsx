@@ -10,6 +10,7 @@ import AppLayout from '../../layouts/AppLayout';
 import {
     francs,
     needsFilament,
+    onlyColors,
     priceValues,
     trackingPattern,
     uniqueFilaments,
@@ -563,6 +564,14 @@ function Card({ print, stock, unread }: { print: Print; stock?: Stock; unread: n
                     #{print.id} · {print.user?.name}
                 </p>
             </div>
+            {onlyColors(print) && (
+                <p className="flex flex-wrap items-center gap-2 font-medium text-teal-800">
+                    {print.color_wishes?.map((color, index) => (
+                        <Swatch key={index} colors={[color]} />
+                    ))}
+                    {t('Wants this colour. Check the filament.')}
+                </p>
+            )}
             {print.filaments && (
                 <ul className="flex flex-col gap-1.5">
                     {uniqueFilaments(print).map((filament) => (
@@ -570,6 +579,7 @@ function Card({ print, stock, unread }: { print: Print; stock?: Stock; unread: n
                             <Swatch colors={filament.colors} />
                             <span className="min-w-0 break-words">
                                 {filament.name}
+                                {onlyColors(print) && ` (${filament.material})`}
                                 {filament.grams > 0 && (
                                     <span className="text-stone-600"> · {Math.ceil(filament.grams)} g</span>
                                 )}

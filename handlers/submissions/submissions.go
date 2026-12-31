@@ -5,8 +5,6 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"log/slog"
-	"slices"
 
 	"go.laravel.com/auth"
 	"go.laravel.com/date"
@@ -18,16 +16,16 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/actions"
 	"app/jobs"
 	"app/models"
-	"app/pricing"
-	"app/services"
-	"app/spoolman"
 )
 
 type NewSubmission struct {
 	// FilamentIDs holds one filament for each colour of the model.
-	FilamentIDs []int64    `json:"filament_ids"`
+	FilamentIDs []int64 `json:"filament_ids"`
+	// ColorWishes says that the customer only picked colours, and FilamentIDs are the closest ones.
+	ColorWishes []string   `json:"color_wishes"`
 	Quantity    int        `json:"quantity"`
 	Notes       *string    `json:"notes"`
 	NeededBy    *date.Date `json:"needed_by"`
@@ -41,6 +39,7 @@ type NewSubmission struct {
 func (f *NewSubmission) Rules() validation.Rules {
 	return validation.For(f,
 		rule.Field(&f.FilamentIDs, rule.Required, rule.Max(64)),
+		rule.Field(&f.ColorWishes, rule.Max(64), rule.Each(rule.Required, rule.Regex(`^#[0-9a-f]{6}$`))),
 		rule.Field(&f.Quantity, rule.Required, rule.Min(1), rule.Max(100)),
 		rule.Field(&f.Notes, rule.Max(2000)),
 		rule.Field(&f.NeededBy, rule.TodayOrAfter),
@@ -69,51 +68,26 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	filaments, err := services.From(r).Spoolman.Filaments(r)
-	if err != nil {
-		slog.ErrorContext(r, "couldn't read filaments from Spoolman", "error", err)
-
-		return web.Invalid("filament_ids", lang.Get(r, "The filament list isn't available right now. Try again in a moment."))
-	}
-	slots := print.Slots()
-	if len(form.FilamentIDs) != len(slots) {
-		return web.Invalid("filament_ids", lang.Get(r, "Pick a filament for every colour."))
+	if form.ColorWishes != nil && len(form.ColorWishes) != len(print.Slots()) {
+		return web.Invalid("color_wishes", lang.Get(r, "Pick a colour for every part."))
 	}
 
-	chosen := make([]models.PrintFilament, len(slots))
-	used := map[int64]bool{}
-	var total pricing.Estimate
-	for i, slot := range slots {
-		index := slices.IndexFunc(filaments, func(f spoolman.Filament) bool { return f.ID == form.FilamentIDs[i] })
-		if index < 0 {
-			return web.Invalid("filament_ids", lang.Get(r, "One of these filaments is no longer in stock."))
-		}
-		filament := filaments[index]
-
-		chosen[i] = models.PrintFilament{
-			ID: filament.ID, Name: filament.Name, Vendor: filament.Vendor, Material: filament.Material, Colors: filament.Colors,
-		}
-		used[filament.ID] = true
-		if estimate := print.Estimate(r, filament); estimate != nil {
-			part := estimate.Scale(slot.Share)
-			total = total.Add(part)
-			chosen[i].Grams = part.Grams * float64(form.Quantity)
-		}
-	}
 	printers, err := models.Printers(r)
 	if err != nil {
 		return web.Fail(err)
 	}
-	if most := models.MaxColors(printers); most > 0 && len(used) > most {
-		return web.Invalid("filament_ids", lang.Get(r, "A print can use up to :count different filaments. Use the same one for some colours.", "count", most))
-	}
-
-	if size := print.LargestSize(); size != nil {
-		print.EstimateRappen = new(total.Rappen(form.Quantity))
-		print.PrinterID = models.SuggestPrinter(printers, *size, len(used))
-	}
-	print.Filaments = &db.JSON[[]models.PrintFilament]{V: chosen}
 	print.Quantity = form.Quantity
+	count, err := actions.ChooseFilaments(r, &print, form.FilamentIDs, printers)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if size := print.LargestSize(); size != nil {
+		print.PrinterID = models.SuggestPrinter(printers, *size, count)
+	}
+	print.ColorWishes = nil
+	if form.ColorWishes != nil {
+		print.ColorWishes = &db.JSON[[]string]{V: form.ColorWishes}
+	}
 	print.Notes = form.Notes
 	print.NeededBy = form.NeededBy
 	print.QuoteRequested = form.QuoteRequested

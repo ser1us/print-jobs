@@ -17,6 +17,7 @@ import (
 	"app/handlers/comments"
 	"app/handlers/deliveryfees"
 	"app/handlers/devsessions"
+	"app/handlers/filamentchoices"
 	"app/handlers/invitations"
 	"app/handlers/invites"
 	"app/handlers/locales"
@@ -102,6 +103,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Post("/prints/{print}/reorder", reorders.Store).Middleware(middleware.ThrottlePerHour(30))
 		route.Put("/prints/{print}/quote", quotes.Update)
 		route.Put("/prints/{print}/printer", printerchoices.Update)
+		route.Put("/prints/{print}/filaments", filamentchoices.Update)
 		route.Put("/prints/{print}/review", reviews.Update)
 		route.Put("/prints/{print}/status", statuses.Update)
 		route.Post("/prints/{print}/comments", comments.Store).Middleware(middleware.ThrottlePerMinute(20))

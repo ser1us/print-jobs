@@ -52,6 +52,8 @@ func Update(r *web.Request) *web.Response {
 		inertia.Flash(r, "status", lang.Get(r, "Thanks! Your print is in the queue."))
 	} else {
 		print.QuoteDeclined = true
+		// Whatever they accepted before, they want to be asked again after a no.
+		print.QuoteRequested, print.QuoteAcceptedRappen = true, nil
 		print.MoveTo(models.PrintDeclined, nil)
 		inertia.Flash(r, "status", lang.Get(r, "You turned down the quote."))
 	}

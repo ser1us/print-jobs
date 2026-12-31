@@ -72,6 +72,8 @@ function belongs(column: Column, print: Print): boolean {
 
 /** Only prints that are handed over, or already paid, can go straight to the paid ones. */
 function accepts(column: Column, print: Print): boolean {
+    if (column.status === 'quoted' && print.paid_at) return false;
+
     return rightKind(column, print) && (!column.paid || print.status === 'collected' || print.paid_at !== null);
 }
 

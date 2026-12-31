@@ -115,3 +115,41 @@ func TestCustomersSayWhenTheyNeedAPrint(t *testing.T) {
 	client.ActingAs(&customer).Post(path(print, "/submission"), form).AssertValid()
 	client.ActingAs(&customer).Get(path(print, "")).AssertProp("print.needed_by", "2027-01-10")
 }
+
+func TestCustomersAreAskedAgainAfterANo(t *testing.T) {
+	client := tests.New(t)
+	fakeSpoolman(client)
+	boss, customer := admin(client), client.Create(factories.User)
+	move := func(print models.Print, status, price string) {
+		client.ActingAs(&boss).Put(path(print, "/status"), url.Values{"status": {status}, "price": {price}}).AssertValid()
+	}
+	answer := func(print models.Print, accepted, rappen string) {
+		client.ActingAs(&customer).Put(path(print, "/quote"), url.Values{"accepted": {accepted}, "price_rappen": {rappen}}).AssertValid()
+	}
+
+	raised := quoteRequest(t, client, &customer)
+	move(raised, "accepted", "10")
+	answer(raised, "true", "1000")
+	move(raised, "accepted", "12")
+	answer(raised, "false", "1200")
+	move(raised, "accepted", "10")
+	assertStatus(t, client, &raised, models.PrintQuoted)
+
+	unasked := sentPrint(t, client, &customer)
+	move(unasked, "quoted", "10")
+	answer(unasked, "false", "1000")
+	client.ActingAs(&boss).Put(path(unasked, "/status"), url.Values{"status": {"submitted"}}).AssertValid()
+	move(unasked, "accepted", "9")
+	assertStatus(t, client, &unasked, models.PrintQuoted)
+}
+
+func TestPaidPrintsAreNotQuotedAgain(t *testing.T) {
+	client := tests.New(t)
+	fakeSpoolman(client)
+	boss, customer := admin(client), client.Create(factories.User)
+	print := sentPrint(t, client, &customer)
+	client.ActingAs(&boss).Put(path(print, "/status"), url.Values{"status": {"accepted"}, "price": {"10"}}).AssertValid()
+	client.ActingAs(&boss).Put(path(print, "/payment"), nil).AssertValid()
+	client.ActingAs(&boss).Put(path(print, "/status"), url.Values{"status": {"quoted"}}).AssertInvalid("price")
+	assertStatus(t, client, &print, models.PrintAccepted)
+}

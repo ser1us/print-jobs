@@ -2,7 +2,10 @@ package models
 
 import (
 	"context"
+	"fmt"
+	"hash/fnv"
 	"math"
+	"slices"
 	"strings"
 	"time"
 
@@ -57,9 +60,11 @@ type Print struct {
 	Filaments *db.JSON[[]PrintFilament] `json:"filaments"`
 	// ColorWishes holds a colour like #1e90ff for each slot when the customer left the filaments to
 	// the admins, or nil. Filaments is only a suggestion then.
-	ColorWishes    *db.JSON[[]string] `json:"color_wishes"`
-	PrinterID      *int64             `json:"printer_id"`
-	EstimateRappen *int64             `json:"estimate_rappen"`
+	ColorWishes *db.JSON[[]string] `json:"color_wishes"`
+	// RequestedFilaments holds what the customer picked when an admin prints with something else.
+	RequestedFilaments *db.JSON[[]PrintFilament] `json:"requested_filaments"`
+	PrinterID          *int64                    `json:"printer_id"`
+	EstimateRappen     *int64                    `json:"estimate_rappen"`
 	// PriceRappen is all that the customer pays, with the delivery.
 	PriceRappen    *int64  `json:"price_rappen"`
 	DeliveryRappen *int64  `json:"delivery_rappen"`
@@ -107,14 +112,40 @@ type PrintSlot struct {
 	Share     float64 `json:"share"`
 }
 
-// PrintFilament is a copy of the filament as it was in Spoolman when the print was submitted.
+// PrintFilament is a copy of the filament as it was in Spoolman when it was picked.
 type PrintFilament struct {
+	// ID is negative for a filament that isn't in Spoolman.
 	ID       int64    `json:"id"`
 	Name     string   `json:"name"`
 	Vendor   string   `json:"vendor"`
 	Material string   `json:"material"`
 	Colors   []string `json:"colors"`
 	Grams    float64  `json:"grams"`
+}
+
+// OwnFilament describes a filament that isn't in Spoolman. The same description gets the same ID.
+func OwnFilament(name, material, color string) PrintFilament {
+	hash := fnv.New32a()
+	fmt.Fprintf(hash, "%s\n%s\n%s", strings.ToLower(name), strings.ToLower(material), color)
+
+	return PrintFilament{ID: -1 - int64(hash.Sum32()), Name: name, Material: material, Colors: []string{color}}
+}
+
+// ReplaceFilament changes the filament of one slot, and remembers what the customer picked.
+func (p *Print) ReplaceFilament(slot int, filament PrintFilament) {
+	requested := p.RequestedFilaments
+	if requested == nil {
+		requested = p.Filaments
+	}
+	filaments := slices.Clone(p.Filaments.V)
+	filaments[slot] = filament
+	p.Filaments = &db.JSON[[]PrintFilament]{V: filaments}
+
+	p.RequestedFilaments = nil
+	same := slices.EqualFunc(requested.V, filaments, func(a, b PrintFilament) bool { return a.ID == b.ID })
+	if p.ColorWishes == nil && !same {
+		p.RequestedFilaments = requested
+	}
 }
 
 // MoveTo changes the status, keeping a decline reason only while the print is declined. A print

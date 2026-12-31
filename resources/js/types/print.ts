@@ -63,6 +63,8 @@ export interface Print {
     filaments: (Filament & { grams: number })[] | null;
     /** A colour for each slot when the customer left the filaments to the admins. */
     color_wishes: string[] | null;
+    /** What the customer picked, when an admin prints with something else. */
+    requested_filaments: (Filament & { grams: number })[] | null;
     printer_id: number | null;
     estimate_rappen: number | null;
     /** All that the customer pays, with the delivery. */
@@ -281,6 +283,15 @@ export function onlyColors(print: Print): boolean {
     return print.color_wishes !== null && (print.status === 'draft' || print.status === 'submitted');
 }
 
+/** The colours that the customer asked for in each slot, unless the print uses just what they picked. */
+export function requestedColors(print: Print): string[][] | null {
+    return (
+        print.color_wishes?.map((color) => [color]) ??
+        print.requested_filaments?.map((filament) => filament.colors) ??
+        null
+    );
+}
+
 /** One colour for each slot of the model. */
 export function shownColors(print: Print): string[] {
     if (onlyColors(print)) return print.color_wishes ?? [];
@@ -289,9 +300,9 @@ export function shownColors(print: Print): string[] {
 }
 
 /** The filaments to load, adding up the grams of colours that share one. */
-export function uniqueFilaments(print: Print): (Filament & { grams: number })[] {
+export function uniqueFilaments(filaments: Print['filaments']): (Filament & { grams: number })[] {
     const byId = new Map<number, Filament & { grams: number }>();
-    for (const filament of print.filaments ?? []) {
+    for (const filament of filaments ?? []) {
         const seen = byId.get(filament.id);
         byId.set(filament.id, seen ? { ...seen, grams: seen.grams + filament.grams } : filament);
     }

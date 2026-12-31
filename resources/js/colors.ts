@@ -53,6 +53,11 @@ export interface ColorOption {
     name: string;
 }
 
+/** A colour that the customer already got, with the title of the print. */
+export interface EarlierColor extends ColorOption {
+    print: string;
+}
+
 /** The colours in stock, without the ones that look alike. Greys come first, then the rainbow. */
 export function colorOptions(filaments: FilamentOption[]): ColorOption[] {
     const options: ColorOption[] = [];

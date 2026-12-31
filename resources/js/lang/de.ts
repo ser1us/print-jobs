@@ -424,6 +424,15 @@ export const de = {
     'Enough, you need about :grams g': 'Reicht, du brauchst etwa :grams g',
     'Another colour': 'Andere Farbe',
     'Your colour: :name': 'Deine Farbe: :name',
+    'Actual filament': 'Tatsächliches Filament',
+    'Change it if you print with something else. The customer sees both.':
+        'Ändere es, wenn du mit etwas anderem druckst. Die Kundschaft sieht beides.',
+    'In stock': 'An Lager',
+    'From your earlier prints': 'Aus deinen früheren Drucken',
+    'Change filament': 'Filament ändern',
+    'Not in Spoolman': 'Nicht in Spoolman',
+    'Not in Spoolman…': 'Nicht in Spoolman …',
+    Requested: 'Gewünscht',
     'The customer only picked the colour. Choose the filament that fits best.':
         'Die Kundschaft hat nur die Farbe gewählt. Wähle das Filament, das am besten passt.',
     'Wants this colour. Check the filament.': 'Möchte diese Farbe. Prüfe das Filament.',

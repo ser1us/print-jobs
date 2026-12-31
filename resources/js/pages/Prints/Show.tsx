@@ -16,7 +16,7 @@ import {
     Swatch,
 } from '../../components/ui';
 import { StockNote } from '../../components/StockNote';
-import { closestFilament, colorOptions, isInStock } from '../../colors';
+import { closestFilament, colorOptions, isInStock, type EarlierColor } from '../../colors';
 import { Rich, useLocale, useT } from '../../lang';
 import { Tracking } from '../../components/Tracking';
 import AppLayout from '../../layouts/AppLayout';
@@ -67,6 +67,7 @@ interface Props {
     push?: PushSettings;
     /** These are only there for a draft. */
     addresses?: Address[];
+    earlierColors?: EarlierColor[];
     lastDelivery?: PostalAddress | null;
     lastBilling?: PostalAddress | null;
 }
@@ -183,6 +184,7 @@ export default function Show(props: Props) {
                             printers={printers}
                             deliveryFees={deliveryFees}
                             addresses={props.addresses ?? []}
+                            earlierColors={props.earlierColors ?? []}
                             lastDelivery={props.lastDelivery}
                             lastBilling={props.lastBilling}
                             colors={colors}
@@ -216,7 +218,7 @@ export default function Show(props: Props) {
                     {needsFilament(print) && print.filaments && (auth.admin || !onlyColors(print)) && (
                         <div className="flex flex-col gap-3 text-sm">
                             <h2 className="font-semibold">{t('Filament stock')}</h2>
-                            {uniqueFilaments(print).map((filament) => (
+                            {uniqueFilaments(print.filaments).map((filament) => (
                                 <div key={filament.id}>
                                     {filament.name}
                                     {filament.grams > 0 &&
@@ -257,7 +259,7 @@ export default function Show(props: Props) {
                     )}
                     {auth.admin && print.status !== 'draft' && (
                         <>
-                            {needsFilament(print) && print.filaments && (
+                            {print.status !== 'declined' && print.filaments && (
                                 <div className="border-t border-stone-200 pt-6">
                                     <FilamentChoice print={print} filaments={filaments} />
                                 </div>
@@ -325,6 +327,7 @@ function SubmitForm({
     printers,
     deliveryFees,
     addresses,
+    earlierColors,
     lastDelivery,
     lastBilling,
     colors,
@@ -340,6 +343,7 @@ function SubmitForm({
     printers: Printer[];
     deliveryFees: DeliveryFee[];
     addresses: Address[];
+    earlierColors: EarlierColor[];
     lastDelivery?: PostalAddress | null;
     lastBilling?: PostalAddress | null;
     colors: string[];
@@ -490,6 +494,7 @@ function SubmitForm({
                         </legend>
                         <ColorPicker
                             options={colorOptions(filaments)}
+                            earlier={earlierColors}
                             value={wishes[active]}
                             onChange={(color) => onWish(wishes.map((wish, index) => (index === active ? color : wish)))}
                         />
@@ -772,18 +777,31 @@ function Summary({ print, twintPhone, bankAccount, admin, ahead }: SummaryProps)
                         </dd>
                     </>
                 )}
-                {print.color_wishes && (admin || onlyColors(print)) && (
+                {print.color_wishes && (
                     <>
-                        <dt className="text-stone-600">{t('Colour')}</dt>
+                        <dt className="text-stone-600">{t(onlyColors(print) ? 'Colour' : 'Requested')}</dt>
                         <dd className="flex flex-col gap-2">
                             <span className="flex flex-wrap gap-2">
                                 {print.color_wishes.map((color, index) => (
                                     <Swatch key={index} colors={[color]} />
                                 ))}
                             </span>
-                            {!admin && (
+                            {!admin && onlyColors(print) && (
                                 <span className="text-stone-600">{t("I'll choose the material that fits best.")}</span>
                             )}
+                        </dd>
+                    </>
+                )}
+                {print.requested_filaments && (
+                    <>
+                        <dt className="text-stone-600">{t('Requested')}</dt>
+                        <dd className="flex flex-col gap-2">
+                            {uniqueFilaments(print.requested_filaments).map((filament) => (
+                                <span key={filament.id} className="flex items-center gap-2">
+                                    <Swatch colors={filament.colors} />
+                                    {filament.vendor} {filament.name} ({filament.material})
+                                </span>
+                            ))}
                         </dd>
                     </>
                 )}
@@ -791,7 +809,7 @@ function Summary({ print, twintPhone, bankAccount, admin, ahead }: SummaryProps)
                     <>
                         <dt className="text-stone-600">{t('Filament')}</dt>
                         <dd className="flex flex-col gap-2">
-                            {uniqueFilaments(print).map((filament) => (
+                            {uniqueFilaments(print.filaments).map((filament) => (
                                 <span key={filament.id} className="flex items-center gap-2">
                                     <Swatch colors={filament.colors} />
                                     {filament.vendor} {filament.name} ({filament.material})

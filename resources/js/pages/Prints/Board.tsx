@@ -578,7 +578,7 @@ function Card({ print, stock, unread }: { print: Print; stock?: Stock; unread: n
             )}
             {print.filaments && (
                 <ul className="flex flex-col gap-1.5">
-                    {uniqueFilaments(print).map((filament) => (
+                    {uniqueFilaments(print.filaments).map((filament) => (
                         <li key={filament.id} className="flex items-start gap-2">
                             <Swatch colors={filament.colors} />
                             <span className="min-w-0 break-words">
@@ -591,6 +591,17 @@ function Card({ print, stock, unread }: { print: Print; stock?: Stock; unread: n
                             </span>
                         </li>
                     ))}
+                    {print.status !== 'collected' && print.status !== 'declined' && (
+                        <li>
+                            <Link
+                                href={`/prints/${print.id}#filament`}
+                                draggable={false}
+                                className="text-teal-800 underline"
+                            >
+                                {t('Change filament')}
+                            </Link>
+                        </li>
+                    )}
                 </ul>
             )}
             {print.needed_by && (

@@ -79,7 +79,6 @@ export const de = {
     'No printer chosen': 'Kein Drucker gewählt',
     'Nobody is waiting.': 'Niemand wartet.',
     'Nobody yet.': 'Noch niemand.',
-    'Not enough in stock, may take longer': 'Zu wenig an Lager, kann länger dauern',
     'Not enough: :grams g left': 'Zu wenig: noch :grams g',
     'Not paid': 'Nicht bezahlt',
     'Not set yet': 'Noch nicht festgelegt',
@@ -410,4 +409,11 @@ export const de = {
     'Delete print': 'Druck löschen',
     'Delete this print? Its file and comments are gone for good.':
         'Diesen Druck löschen? Die Datei und die Kommentare sind dann endgültig weg.',
+    'Add the 3MF or STL file to see if there is enough for your print.':
+        'Füge die 3MF- oder STL-Datei hinzu, um zu sehen, ob es für deinen Druck reicht.',
+    'Not enough, you need about :grams g. This may take longer.':
+        'Reicht nicht, du brauchst etwa :grams g. Das kann länger dauern.',
+    'Other prints are waiting for it too. This may take longer.':
+        'Andere Drucke warten auch darauf. Das kann länger dauern.',
+    'Enough, you need about :grams g': 'Reicht, du brauchst etwa :grams g',
 } as const;

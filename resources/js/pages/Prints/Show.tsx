@@ -409,39 +409,36 @@ function SubmitForm({
                         {slots.length > 1 ? t('Filament for colour :number', { number: active + 1 }) : t('Filament')}
                     </legend>
                     <div className="max-h-72 divide-y divide-stone-200 overflow-y-auto rounded-md border border-stone-300 bg-white">
-                        {shown.map((filament) => {
-                            const short = grams(filament, active) + filament.queued > filament.remaining;
-
-                            return (
-                                <label
-                                    key={filament.id}
-                                    className="flex cursor-pointer items-center gap-3 px-3 py-2 has-checked:bg-teal-50"
-                                >
-                                    <input
-                                        type="radio"
-                                        name="filament"
-                                        checked={picked[active] === filament.id}
-                                        onChange={() =>
-                                            onPick(picked.map((id, index) => (index === active ? filament.id : id)))
-                                        }
-                                    />
-                                    <Swatch colors={filament.colors} />
-                                    <span className="min-w-0 flex-1">
-                                        <span className="block break-words">{filament.name}</span>
-                                        <span className="text-stone-600">
-                                            {filament.vendor} {filament.material} ·{' '}
-                                            {t(':grams g left', { grams: Math.floor(filament.remaining) })}
-                                        </span>
-                                        {short && (
-                                            <span className="block text-amber-800">
-                                                {t('Not enough in stock, may take longer')}
-                                            </span>
-                                        )}
+                        {shown.map((filament) => (
+                            <label
+                                key={filament.id}
+                                className="flex cursor-pointer items-center gap-3 px-3 py-2 has-checked:bg-teal-50"
+                            >
+                                <input
+                                    type="radio"
+                                    name="filament"
+                                    checked={picked[active] === filament.id}
+                                    onChange={() =>
+                                        onPick(picked.map((id, index) => (index === active ? filament.id : id)))
+                                    }
+                                />
+                                <Swatch colors={filament.colors} />
+                                <span className="min-w-0 flex-1">
+                                    <span className="block break-words">{filament.name}</span>
+                                    <span className="text-stone-600">
+                                        {filament.vendor} {filament.material} ·{' '}
+                                        {t(':grams g left', { grams: Math.floor(filament.remaining) })}
                                     </span>
-                                </label>
-                            );
-                        })}
+                                    <Enough filament={filament} grams={grams(filament, active)} />
+                                </span>
+                            </label>
+                        ))}
                     </div>
+                    {!print.geometry && (
+                        <span className="text-stone-600">
+                            {t('Add the 3MF or STL file to see if there is enough for your print.')}
+                        </span>
+                    )}
                     {problems.filament_ids && <span className="text-red-700">{problems.filament_ids}</span>}
                     {tooMany && (
                         <span className="text-red-700">
@@ -584,6 +581,30 @@ function SubmitForm({
             </Link>
         </>
     );
+}
+
+/** Tells whether the stock covers this print, and the ones that already wait for the same filament. */
+function Enough({ filament, grams }: { filament: FilamentOption; grams: number }) {
+    const t = useT();
+    const needed = Math.ceil(grams);
+
+    if (grams > filament.remaining) {
+        return (
+            <span className="block text-amber-800">
+                {t('Not enough, you need about :grams g. This may take longer.', { grams: needed })}
+            </span>
+        );
+    }
+    if (grams + filament.queued > filament.remaining) {
+        return (
+            <span className="block text-amber-800">
+                {t('Other prints are waiting for it too. This may take longer.')}
+            </span>
+        );
+    }
+    if (grams === 0) return null;
+
+    return <span className="block text-emerald-800">{t('Enough, you need about :grams g', { grams: needed })}</span>;
 }
 
 function totalEstimate(chosen: (FilamentOption | undefined)[], slots: { share: number }[]): Estimate | null {
